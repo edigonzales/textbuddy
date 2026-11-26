@@ -1,0 +1,6 @@
+id	paragraph	anchor	operation	replacement	comment
+klammer	Die Unterlagen nennen Fr. 120.00 und den Musterbeleg BBl 2099 123).	BBl 2099 123	insertBefore	(	Beim Musterbeleg fehlt die öffnende Klammer.
+jahr	Für die Musterverordnung vom 4. Mai 2021 ist der Stand des Entwurfs massgebend.	2021	replace	2022	Für diesen synthetischen Fund ist die Jahreszahl 2022 vorgegeben.
+mehrdeutig	Zur Kennzeichnung gilt Musterzeichen A.	Musterzeichen A	replace	Musterzeichen B	Der Satz kommt in zwei identischen Absätzen vor.
+format	Die Kennzeichnung lautet A12.	A12	replace	A13	Die Fundstelle umfasst unterschiedlich formatierte Zeichen.
+veraltet	Die Auswertung endet am 30. Juni 2022.	30. Juni 2022	replace	1. Juli 2022	Der Absatz wurde seit der Prüfung geändert.
