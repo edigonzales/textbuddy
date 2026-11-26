@@ -10,7 +10,7 @@ Zwei eigenständige Versuche bearbeiten dieselbe synthetische [RRB-Datei](fixtur
 | `format` | Die gemischt formatierte Fundstelle zur manuellen Prüfung melden. |
 | `veraltet` | Den im Testdokument geänderten Absatz zur manuellen Prüfung melden. |
 
-Die TSV-Zeilen bezeichnen einen exakten Haupttextabsatz und einen dort eindeutigen Textausschnitt. Einfügungen erfolgen vor dem Ausschnitt. Der Prüftext und die Fundstelle werden vor jedem Word-Eingriff neu geprüft. Die Prototypen weisen Dokumente mit vorhandenen Kommentar- oder Revisionsmarken im geprüften Bereich als manuell zu prüfen aus.
+Die TSV-Zeilen bezeichnen einen exakten Haupttextabsatz und einen dort eindeutigen Textausschnitt. Einfügungen erfolgen vor dem Ausschnitt. Der Prüftext und die Fundstelle werden vor jedem Word-Eingriff neu geprüft. Die Prototypen weisen Dokumente mit vorhandenen Kommentar- oder Revisionsmarken im geprüften Bereich als manuell zu prüfen aus. Das Add-in unterstützt bei Ersetzungen als direkte Zeichenformatierung den Fettdruck. Weitere direkte Formatierungen führen bei der Ersetzung zur manuellen Prüfung.
 
 ## DOCX mit Java 25
 
@@ -65,6 +65,14 @@ In B und C muss die Änderungsverfolgung vor und nach dem Einfügen ausgeschalte
 
 Am 26. November 2026 öffnete Word im Web die Java-Ausgaben ohne Reparaturmeldung. Word zeigte den nativen Kommentar zum Musterbeleg. Beim Annehmen der Revision erhielt die Musterverordnung in einer Testkopie die Jahreszahl 2022. Beim Ablehnen erschien in der zweiten Kopie wieder 2021. Die Jahreszahl des Tätigkeitsberichts blieb in beiden Kopien 2021.
 
-Das persönliche Microsoft-Konto lud sowohl Microsofts Hello-World-Add-in als auch das Textbuddy-Manifest. Für die Abnahme wurden drei Kopien derselben Vorlage in OneDrive hochgeladen. Firefox erreichte den lokalen Aufgabenbereich über HTTPS. Nach dem Laden des Textbuddy-Manifests in Kopie A fragte Firefox nach der Freigabe für den lokalen Gerätezugriff durch `onedrive.live.com`. Die Fälle A, B und C stehen in Word im Web aus. Die Java-25-Prüfung, die TypeScript-Prüfung und die Add-in-Tests mit simuliertem Office.js liefen erfolgreich.
+Das persönliche Microsoft-Konto lud sowohl Microsofts Hello-World-Add-in als auch das Textbuddy-Manifest. Am 26. November 2026 wurde der lokale Zugriff für die drei Testkopien in Firefox jeweils einmalig erlaubt. Der direkte OOXML-Aufruf für den Haupttext blieb im Test ohne Antwort. Der komprimierte DOCX-Abruf funktionierte. Das Add-in prüft deshalb `word/document.xml` aus einer frisch von Word gelesenen DOCX-Datei. Word liefert U+00A0 in der Textansicht als U+202F. Nur die Zuordnung zum Word-Absatz berücksichtigt diese Darstellung. Die OOXML-Prüfung verlangt weiterhin den exakten Text.
+
+| Kopie | Ergebnis in Word im Web |
+| --- | --- |
+| A | Der doppelte Absatz wurde zur manuellen Prüfung gemeldet. Die Schreibaktionen waren gesperrt und beide Absätze blieben erhalten. Der native Kommentar sass an `BBl 2099 123`. Der Belegtext blieb erhalten. |
+| B | Im ersten Durchlauf verlor die Ersetzung den Fettdruck. Nach der Korrektur nahm Word die Revision in einer frischen Kopie an. Danach stand in der Musterverordnung fett `2022`. |
+| C | Word lehnte die Revision nach der Korrektur in einer frischen Kopie ab. Danach stand in der Musterverordnung wieder fett `2021`. |
+
+Der Tätigkeitsbericht behielt in B und C `2021`. Die Änderungsverfolgung war vor und nach dem Einfügen ausgeschaltet. Kopf- und Fusszeile, Nummerierung und Tabelle entsprachen im visuellen Vergleich der Vorlage. Die nachverfolgte Klammereinfügung ist im simulierten Add-in-Test und im Java-Prototyp abgedeckt. Die Abnahme im Web erfasste die Einzelbearbeitung. Bei gleichzeitiger Bearbeitung kann sich die Formatierung zwischen dem DOCX-Abruf und dem Word-Eingriff ändern. Vor dem fachlichen Pilot folgt die Abnahme auf den eingesetzten Word-Clients.
 
 Die integrierte LanguageTool-Prüfung meldet die fehlende Klammer im synthetischen Satz als `UNPAIRED_BRACKETS`. Sie liefert dafür keinen Ersatztext. Den korrekt geklammerten Beleg und den Listenmarker `a)` beanstandet diese Regel im Test nicht. Das RRB-Prüfprofil und der amtliche Datumsabgleich gehören zur Pilotetappe mit fachlich freigegebener Erlassreferenz.

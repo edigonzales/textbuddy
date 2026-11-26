@@ -8,6 +8,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 export default ({ command }) => ({
   root,
   cacheDir: resolve(root, "../../../build/rrb-word-vite-cache"),
+  resolve: { alias: { jszip: resolve(root, "../../../frontend/node_modules/jszip") } },
+  optimizeDeps: { include: ["jszip"] },
   server: command === "serve" ? {
     host: "localhost",
     port: 3000,

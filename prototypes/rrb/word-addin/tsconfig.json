@@ -1,5 +1,8 @@
 {
   "extends": "../../../frontend/tsconfig.json",
-  "compilerOptions": { "types": [] },
+  "compilerOptions": {
+    "types": [],
+    "paths": { "jszip": ["../../../frontend/node_modules/jszip"] }
+  },
   "include": ["*.d.ts", "cases.ts", "ooxml.ts", "taskpane.ts"]
 }

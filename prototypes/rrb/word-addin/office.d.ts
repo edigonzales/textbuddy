@@ -1,7 +1,21 @@
 declare const Office: {
   onReady(): Promise<{ host: string | null }>;
-  context: { requirements: { isSetSupported(name: string, version: string): boolean } };
+  context: {
+    requirements: { isSetSupported(name: string, version: string): boolean };
+    document: {
+      getFileAsync(type: "compressed", options: { sliceSize: number }, callback: OfficeCallback<OfficeFile>): void;
+    };
+  };
 };
+
+type OfficeCallback<T> = (result: { status: "succeeded"; value: T } | { status: "failed" }) => void;
+
+interface OfficeFile {
+  size: number;
+  sliceCount: number;
+  getSliceAsync(index: number, callback: OfficeCallback<{ data: number[] }>): void;
+  closeAsync(callback: OfficeCallback<void>): void;
+}
 
 declare const Word: {
   run<T>(batch: (context: WordContext) => Promise<T>): Promise<T>;
@@ -33,7 +47,6 @@ interface WordBody {
   text: string;
   paragraphs: WordCollection<WordParagraph>;
   load(properties: string): void;
-  getOoxml(): WordResult<string>;
   getReviewedText(version: "Original" | "Current"): WordResult<string>;
   getComments(): WordCollection<unknown>;
 }
@@ -45,6 +58,7 @@ interface WordParagraph {
 
 interface WordRange {
   text: string;
+  font: { bold: boolean | null };
   select(): void;
   insertComment(text: string): unknown;
   insertText(text: string, location: "Start" | "Replace"): WordRange;

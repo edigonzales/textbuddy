@@ -1,6 +1,6 @@
 import caseTable from "../cases.tsv?raw";
 import { ManualReview, parseCases, uniqueParagraph, type Finding } from "./cases.ts";
-import { verifyOoxml } from "./ooxml.ts";
+import { readDocumentXml, verifyOoxml } from "./ooxml.ts";
 
 const findings = parseCases(caseTable);
 const findingSelect = document.querySelector<HTMLSelectElement>("#finding")!;
@@ -29,22 +29,20 @@ function enableButtons(available: boolean): void {
 
 function readState(body: WordBody) {
   body.load("text");
-  const ooxml = body.getOoxml();
   const original = body.getReviewedText("Original");
   const current = body.getReviewedText("Current");
   const comments = body.getComments();
   comments.load("items");
-  return { ooxml, original, current, comments };
+  return { original, current, comments };
 }
 
-function verifyState(state: ReturnType<typeof readState>, text: string, finding: Finding, expected?: string): void {
+function verifyState(state: ReturnType<typeof readState>, text: string, expected?: string): void {
   if (expected !== undefined && text !== expected) {
     throw new ManualReview("Der Prüftext hat sich geändert. Lies ihn erneut ein.");
   }
   if (state.original.value !== state.current.value || state.comments.items.length) {
     throw new ManualReview("Das Dokument enthält bereits Kommentare oder Revisionen.");
   }
-  verifyOoxml(state.ooxml.value, finding);
 }
 
 async function exactRange(context: WordContext, finding: Finding, action: Action) {
@@ -59,31 +57,47 @@ async function exactRange(context: WordContext, finding: Finding, action: Action
     previewText.textContent = text;
     preview.hidden = false;
   }
-  verifyState(initial, text, finding, action === "read" ? undefined : snapshot);
+  verifyState(initial, text, action === "read" ? undefined : snapshot);
 
-  const paragraph = uniqueParagraph(paragraphs.items, item => item.text, finding.paragraph);
+  // Word im Web kann ein geschütztes Leerzeichen beim Lesen als schmales geschütztes Leerzeichen liefern.
+  // Das DOCX muss weiterhin exakt mit dem vorgegebenen Absatz übereinstimmen.
+  const paragraph = uniqueParagraph(
+    paragraphs.items,
+    item => item.text.replaceAll("\u00a0", "\u202f"),
+    finding.paragraph.replaceAll("\u00a0", "\u202f"),
+  );
+  const replacingText = action === "revision" && finding.operation === "replace";
+  const expectedBold = verifyOoxml(await readDocumentXml(), finding, replacingText);
   const matches = paragraph.search(finding.anchor, { matchCase: true });
-  matches.load("items/text");
+  matches.load(replacingText ? "items/text,items/font/bold" : "items/text");
   const fresh = readState(body);
   if (action === "revision") {
     wordDocument.load("changeTrackingMode");
   }
   await context.sync();
-  verifyState(fresh, body.text, finding, text);
+  verifyState(fresh, body.text, text);
   if (matches.items.length !== 1 || matches.items[0].text !== finding.anchor) {
     throw new ManualReview("Word hat die exakte Fundstelle nicht eindeutig zurückgegeben.");
   }
-  return { text, range: matches.items[0] };
+  const range = matches.items[0];
+  const bold = replacingText ? range.font.bold : undefined;
+  if (replacingText && (typeof bold !== "boolean" || (expectedBold !== undefined && bold !== expectedBold))) {
+    throw new ManualReview("Der Fettdruck der Fundstelle konnte nicht eindeutig bestätigt werden.");
+  }
+  return { text, range, bold: bold ?? undefined };
 }
 
-async function trackedEdit(context: WordContext, range: WordRange, finding: Finding): Promise<void> {
+async function trackedEdit(context: WordContext, range: WordRange, finding: Finding, bold?: boolean): Promise<void> {
   const wordDocument = context.document;
   const previous = wordDocument.changeTrackingMode;
   try {
     if (previous === "Off") {
       wordDocument.changeTrackingMode = "TrackMineOnly";
     }
-    range.insertText(finding.replacement, finding.operation === "insertBefore" ? "Start" : "Replace");
+    const inserted = range.insertText(finding.replacement, finding.operation === "insertBefore" ? "Start" : "Replace");
+    if (bold !== undefined) {
+      inserted.font.bold = bold;
+    }
     await context.sync();
   } finally {
     if (previous === "Off") {
@@ -102,7 +116,7 @@ async function run(action: Action): Promise<void> {
   enableButtons(false);
   try {
     await Word.run(async context => {
-      const { text, range } = await exactRange(context, finding, action);
+      const { text, range, bold } = await exactRange(context, finding, action);
       if (action === "read") {
         snapshot = text;
         status.textContent = `Fundstelle gefunden: «${finding.anchor}». ${finding.comment}`;
@@ -116,7 +130,7 @@ async function run(action: Action): Promise<void> {
         snapshot = undefined;
         status.textContent = "Nativer Word-Kommentar eingefügt.";
       } else {
-        await trackedEdit(context, range, finding);
+        await trackedEdit(context, range, finding, bold);
         snapshot = undefined;
         status.textContent = "Nachverfolgte Word-Änderung eingefügt.";
       }
