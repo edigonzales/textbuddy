@@ -47,10 +47,24 @@ node frontend/node_modules/vite/bin/vite.js --config prototypes/rrb/word-addin/v
 
 ## Abnahme
 
-Die Java-Prüfung vergleicht die Ausgabebytes im Leerlauf, die entpackten Bytes unbeteiligter Paketbestandteile, die Kommentarverankerung und die XML-Struktur der Revisionen. Sie prüft Text und Formatierung beim simulierten Annehmen und Ablehnen. Der Chromium-Test verwendet das gemeinsame DOCX und simuliert die Office.js-Aufrufe. Er prüft die Fundstellen, die Schutzfälle und die Rückstellung des Überarbeitungsmodus. In Word die Kommentarverankerung sowie das Annehmen und Ablehnen an separaten Kopien kontrollieren. Dazu die betroffene Jahreszahl, den unveränderten Tätigkeitsbericht, die Kopf- und Fusszeile, die Nummerierung und die Tabelle mit dem Original vergleichen.
+Die Java-Prüfung vergleicht die Ausgabebytes im Leerlauf, die entpackten Bytes unbeteiligter Paketbestandteile, die Kommentarverankerung und die XML-Struktur der Revisionen. Sie prüft Text und Formatierung beim simulierten Annehmen und Ablehnen. Der Chromium-Test verwendet das gemeinsame DOCX und simuliert die Office.js-Aufrufe. Er prüft die Fundstellen, die Schutzfälle und die Rückstellung des Überarbeitungsmodus.
+
+### Test in Word im Web
+
+Drei frische Kopien der synthetischen Vorlage öffnen. In jeder Kopie muss der Aufgabenbereich «Word ist verbunden» melden.
+
+| Kopie | Ablauf und erwartetes Ergebnis |
+| --- | --- |
+| A | `mehrdeutig` lesen. Der Aufgabenbereich meldet «Manuelle Prüfung» und deaktiviert die Schreibaktionen. Beide identischen Absätze bleiben unverändert. Dann `klammer` lesen, die Fundstelle zeigen und einen Kommentar einfügen. Word verankert den Kommentar an `BBl 2099 123`. Der Beleg bleibt unverändert. |
+| B | `jahr` lesen, die Fundstelle zeigen und eine Revision einfügen. Word markiert die fett gesetzte Jahreszahl der Musterverordnung. Alle Teile der Revision in Word annehmen. Danach steht dort fett `2022`. |
+| C | `jahr` auf einer frischen Kopie wie in B prüfen. Alle Teile der Revision in Word ablehnen. Danach steht dort wieder fett `2021`. |
+
+In B und C muss die Änderungsverfolgung vor und nach dem Einfügen ausgeschaltet sein. Im Tätigkeitsbericht bleibt `2021` stehen. Kopf- und Fusszeile, Nummerierung und Tabelle mit der Vorlage vergleichen.
+
+### Beobachtete Ergebnisse
 
 Am 26. November 2026 öffnete Word im Web die Java-Ausgaben ohne Reparaturmeldung. Word zeigte den nativen Kommentar zum Musterbeleg. Beim Annehmen der Revision erhielt die Musterverordnung in einer Testkopie die Jahreszahl 2022. Beim Ablehnen erschien in der zweiten Kopie wieder 2021. Die Jahreszahl des Tätigkeitsberichts blieb in beiden Kopien 2021.
 
-Das persönliche Microsoft-Konto lud sowohl Microsofts Hello-World-Add-in als auch das Textbuddy-Manifest. Die native Prüfung der Textbuddy-Aktionen in Word steht aus. Firefox verlangt dafür die Freigabe des lokalen Zugriffs durch OneDrive.
+Das persönliche Microsoft-Konto lud sowohl Microsofts Hello-World-Add-in als auch das Textbuddy-Manifest. Für die Abnahme wurden drei Kopien derselben Vorlage in OneDrive hochgeladen. Firefox erreichte den lokalen Aufgabenbereich über HTTPS. Nach dem Laden des Textbuddy-Manifests in Kopie A fragte Firefox nach der Freigabe für den lokalen Gerätezugriff durch `onedrive.live.com`. Die Fälle A, B und C stehen in Word im Web aus. Die Java-25-Prüfung, die TypeScript-Prüfung und die Add-in-Tests mit simuliertem Office.js liefen erfolgreich.
 
 Die integrierte LanguageTool-Prüfung meldet die fehlende Klammer im synthetischen Satz als `UNPAIRED_BRACKETS`. Sie liefert dafür keinen Ersatztext. Den korrekt geklammerten Beleg und den Listenmarker `a)` beanstandet diese Regel im Test nicht. Das RRB-Prüfprofil und der amtliche Datumsabgleich gehören zur Pilotetappe mit fachlich freigegebener Erlassreferenz.
