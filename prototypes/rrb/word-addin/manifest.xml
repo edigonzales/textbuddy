@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="TaskPaneApp">
+  <Id>972e38d1-6deb-44bf-b00b-7628ba7fbff8</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Textbuddy</ProviderName>
+  <DefaultLocale>de-CH</DefaultLocale>
+  <DisplayName DefaultValue="Textbuddy Word-Prototyp"/>
+  <Description DefaultValue="Synthetische RRB-Prüffälle in Word erproben."/>
+  <Hosts>
+    <Host Name="Document"/>
+  </Hosts>
+  <Requirements>
+    <Sets>
+      <Set Name="WordApi" MinVersion="1.4"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:3000/"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>

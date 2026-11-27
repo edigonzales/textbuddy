@@ -1,0 +1,43 @@
+body {
+  margin: 0;
+  color: #182a37;
+  background: #fff;
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+
+main {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem;
+}
+
+h1 {
+  margin: 0 0 .25rem;
+  font-size: 1.125rem;
+}
+
+button, select {
+  border: 1px solid #5c7281;
+  border-radius: .25rem;
+  padding: .5rem;
+  color: inherit;
+  background: #f1f6fa;
+  font: inherit;
+}
+
+button:not(:disabled), select:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled, select:disabled {
+  opacity: .55;
+}
+
+p, pre {
+  margin: 0;
+}
+
+pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

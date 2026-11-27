@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Textbuddy Word-Prototyp</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script type="module" src="./taskpane.ts"></script>
+</head>
+<body>
+  <main>
+    <h1>Textbuddy Word-Prototyp</h1>
+    <label for="finding">RRB-Prüffall</label>
+    <select id="finding" disabled></select>
+    <button id="check" type="button" disabled>Prüftext lesen</button>
+    <button id="select" type="button" disabled>Fundstelle zeigen</button>
+    <button id="comment" type="button" disabled>Word-Kommentar einfügen</button>
+    <button id="revision" type="button" disabled>Word-Revision einfügen</button>
+    <p id="status" role="status">Verbindung mit Word wird hergestellt …</p>
+    <details id="document" hidden>
+      <summary>Gelesener Prüftext</summary>
+      <pre id="text"></pre>
+    </details>
+  </main>
+</body>
+</html>
