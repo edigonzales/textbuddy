@@ -14,11 +14,8 @@ class EmbeddedLanguageToolClientTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             auto|This is teh text.
-            de-CH|Das ist teh Text.
             fr|Bonjour teh monde.
             it|Ciao teh mondo.
-            en-US|This is teh text.
-            en-GB|This is teh text.
             """)
     void checksTextWithEmbeddedLanguageToolAcrossConfiguredLanguages(String language, String text) {
         assertThat(client.check(text, language))
@@ -27,6 +24,20 @@ class EmbeddedLanguageToolClientTest {
                     assertThat(match.length()).isNotNegative();
                     assertThat(match.ruleId()).isNotBlank();
                 });
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            de-CH|Die Strasse ist weiss. Die Straße ist weiß.|Straße|Strasse
+            auto|Die Strasse ist weiss. Die Straße ist weiß.|weiß|weiss
+            en-GB|The colour is grey. The color is gray.|color|colour
+            en-US|The colour is grey. The color is gray.|colour|color
+            """)
+    void checksSpellingInTheRequestedVariant(String language, String text, String wrong, String correct) {
+        assertThat(client.check(text, language))
+                .extracting(match -> text.substring(match.offset(), match.offset() + match.length()))
+                .contains(wrong)
+                .doesNotContain(correct);
     }
 
     @Test

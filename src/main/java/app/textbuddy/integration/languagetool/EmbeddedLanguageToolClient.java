@@ -98,13 +98,12 @@ public final class EmbeddedLanguageToolClient {
     }
 
     private Language resolveConfiguredLanguage(String languageCode) {
-        String normalized = normalize(languageCode);
-        Language resolvedLanguage = null;
+        Language resolvedLanguage;
 
         try {
-            resolvedLanguage = Languages.getLanguageForShortCode(normalized);
+            resolvedLanguage = Languages.getLanguageForShortCode(languageCode);
             if (resolvedLanguage == null) {
-                resolvedLanguage = Languages.getLanguageForLocale(Locale.forLanguageTag(normalized));
+                resolvedLanguage = Languages.getLanguageForLocale(Locale.forLanguageTag(languageCode));
             }
         } catch (IllegalArgumentException exception) {
             throw new LanguageToolUnavailableException("Nicht unterstützte LanguageTool-Sprache.", exception);
@@ -114,7 +113,7 @@ public final class EmbeddedLanguageToolClient {
             throw new LanguageToolUnavailableException("Nicht unterstützte LanguageTool-Sprache.");
         }
 
-        return resolvedLanguage.getDefaultLanguageVariant();
+        return resolvedLanguage.isVariant() ? resolvedLanguage : resolvedLanguage.getDefaultLanguageVariant();
     }
 
     private String normalize(String value) {
