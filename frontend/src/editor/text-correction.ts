@@ -1,9 +1,9 @@
 import type { Editor } from "@tiptap/core";
 
+import { checkText, CorrectionError, type TextCorrectionBlock } from "../api/text-correction";
 import { apiFetch, exceedsTextLimit, isApiLocked } from "./api-fetch";
 import { shouldTriggerCorrectionImmediately } from "./correction-scheduling";
 import { plainTextRangeToDocumentRange, setTextCorrections } from "./correction-mark-extension";
-import { extractErrorMessage } from "./http-error";
 import {
   loadDictionaryWords,
   saveDictionaryWords,
@@ -17,8 +17,6 @@ import type {
   CorrectionElements,
   CorrectionStateChangedDetail,
   EditorTextChangedDetail,
-  TextCorrectionBlock,
-  TextCorrectionResponse,
 } from "./types";
 import { t } from "./ui-i18n";
 
@@ -39,12 +37,6 @@ function createProblemBadge(index: number): HTMLElement {
 function extractProblemText(original: string, block: TextCorrectionBlock): string {
   return original.slice(block.offset, block.offset + block.length) ||
     t("correction.problem.emptyFragment");
-}
-
-function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException
-    ? error.name === "AbortError"
-    : error instanceof Error && error.name === "AbortError";
 }
 
 function selectedLanguage(elements: CorrectionElements): string {
@@ -242,17 +234,7 @@ export function mountTextCorrectionBridge(
     const controller = new AbortController();
     activeRequest = controller;
     try {
-      const response = await apiFetch("/api/text-correction", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: originalText, language }),
-        signal: controller.signal,
-      });
-      if (!response.ok) {
-        throw new Error(await extractErrorMessage(response, ERROR_MESSAGE));
-      }
-
-      const payload = (await response.json()) as TextCorrectionResponse;
+      const blocks = await checkText({ text: originalText, language }, apiFetch, controller.signal);
       if (
         requestId !== latestRequestId ||
         getPlainText(editor) !== originalText ||
@@ -260,16 +242,12 @@ export function mountTextCorrectionBridge(
       ) {
         return;
       }
-      if (payload.original !== originalText || !Array.isArray(payload.blocks)) {
-        throw new Error(ERROR_MESSAGE);
-      }
-      currentBlocks = payload.blocks;
+      currentBlocks = blocks;
       renderProblems();
     } catch (error) {
-      if (isAbortError(error) || requestId !== latestRequestId) {
-        return;
-      }
-      setPanelState("error", error instanceof Error && error.message.trim() ? error.message : ERROR_MESSAGE);
+      if (controller.signal.aborted || requestId !== latestRequestId) return;
+      const authRequired = error instanceof CorrectionError && error.status === 401;
+      setPanelState("error", authRequired ? AUTH_REQUIRED_MESSAGE : ERROR_MESSAGE);
     } finally {
       if (activeRequest === controller) {
         activeRequest = null;

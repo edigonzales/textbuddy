@@ -29,25 +29,6 @@ export interface CorrectionElements {
   dictionaryEmpty: HTMLElement;
 }
 
-export interface CorrectionRange {
-  offset: number;
-  length: number;
-}
-
-export interface TextCorrectionBlock {
-  offset: number;
-  length: number;
-  message: string;
-  shortMessage: string;
-  ruleId: string;
-  replacements: string[];
-}
-
-export interface TextCorrectionResponse {
-  original: string;
-  blocks: TextCorrectionBlock[];
-}
-
 export interface QuickActionResponse {
   text: string;
 }

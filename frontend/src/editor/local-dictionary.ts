@@ -1,4 +1,4 @@
-import type { TextCorrectionBlock } from "./types";
+import type { TextCorrectionBlock } from "../api/text-correction";
 
 const DICTIONARY_STORAGE_KEY = "textbuddy.local-dictionary";
 const DICTIONARY_WORD_PATTERN = /^[\p{L}\p{M}\p{N}'’-]+$/u;

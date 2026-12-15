@@ -1,9 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-interface CorrectionRequestPayload {
-  text: string;
-  language: string;
-}
+import type { CorrectionRequest } from "../../frontend/src/api/text-correction";
 
 interface QuickActionRequestPayload {
   text: string;
@@ -31,7 +27,7 @@ function correctionResponse(text: string) {
 
 async function stubCorrection(page: Page): Promise<void> {
   await page.route("**/api/text-correction", async (route) => {
-    const payload = route.request().postDataJSON() as CorrectionRequestPayload;
+    const payload = route.request().postDataJSON() as CorrectionRequest;
     await route.fulfill({ json: correctionResponse(payload.text) });
   });
 }
@@ -358,7 +354,7 @@ test("marks follow identical plain text across soft breaks, paragraphs and undo"
 
 test("dictionary changes keep mark indices aligned with the visible problems", async ({ page }) => {
   await page.route("**/api/text-correction", async (route) => {
-    const { text } = route.request().postDataJSON() as CorrectionRequestPayload;
+    const { text } = route.request().postDataJSON() as CorrectionRequest;
     const block = correctionResponse(text).blocks[0];
     await route.fulfill({ json: { original: text, blocks: [block, { ...block, offset: text.indexOf("xyz") }] } });
   });
@@ -380,7 +376,7 @@ test("correction marks and applies UTF-16 ranges across and between plaintext pa
   const joined = "📄 Einleitung\n\n Schluss.";
   const offset = original.indexOf("links");
   await page.route("**/api/text-correction", async (route) => {
-    const { text } = route.request().postDataJSON() as CorrectionRequestPayload;
+    const { text } = route.request().postDataJSON() as CorrectionRequest;
     const change = text === original ? { length: "links\nrechts".length, replacements: [""] }
       : text === joined ? { length: 0, replacements: ["Neuer"] } : null;
     await route.fulfill({ json: { original: text, blocks: change ? [{
@@ -623,9 +619,9 @@ test("advisor does not report success after stream failure or cancellation", asy
 });
 
 test("correction sends one request for a 50000-character document", async ({ page }) => {
-  const payloads: CorrectionRequestPayload[] = [];
+  const payloads: CorrectionRequest[] = [];
   await page.route("**/api/text-correction", async (route) => {
-    const payload = route.request().postDataJSON() as CorrectionRequestPayload;
+    const payload = route.request().postDataJSON() as CorrectionRequest;
     payloads.push(payload);
     await route.fulfill({ json: correctionResponse(payload.text) });
   });
@@ -643,7 +639,7 @@ test("correction sends one request for a 50000-character document", async ({ pag
 test("long imports keep the whole text and resume checks at the UTF-16 limit", async ({ page }) => {
   const requests: string[] = [];
   await page.route("**/api/text-correction", async (route) => {
-    const { text } = route.request().postDataJSON() as CorrectionRequestPayload;
+    const { text } = route.request().postDataJSON() as CorrectionRequest;
     requests.push(text);
     await route.fulfill({ json: correctionResponse(text) });
   });
@@ -674,12 +670,32 @@ test("long imports keep the whole text and resume checks at the UTF-16 limit", a
   expect(requests[0]).toBe(atLimit);
 });
 
+test("correction sends CSRF, hides bad responses and can retry", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/text-correction", async route => {
+    expect(route.request().headers()["x-test-csrf"]).toBe("synthetic");
+    if (++calls === 1) await route.fulfill({ status: 500, body: "synthetic server detail" });
+    else await route.fulfill({ json: correctionResponse(route.request().postDataJSON().text) });
+  });
+  await page.goto("/");
+  await page.getByTestId("editor-island-root").evaluate(root => {
+    root.dataset.csrfHeader = "X-Test-CSRF";
+    root.dataset.csrfToken = "synthetic";
+  });
+  await page.getByTestId("workspace-mode-validate").click();
+  await enterText(page, "teh.");
+  await expect(page.getByTestId("correction-ribbon-status")).toHaveText("Korrekturen konnten gerade nicht geladen werden.");
+  await page.getByTestId("correction-retry").click();
+  await expect(page.getByTestId("correction-mark")).toHaveText("teh");
+  expect(calls).toBe(2);
+});
+
 test("correction aborts an older request and ignores its late response", async ({ page }) => {
   let calls = 0;
   let releaseFirst: (() => void) | undefined;
   await page.route("**/api/text-correction", async (route) => {
     calls += 1;
-    const payload = route.request().postDataJSON() as CorrectionRequestPayload;
+    const payload = route.request().postDataJSON() as CorrectionRequest;
     if (calls === 1) {
       await new Promise<void>((resolve) => {
         releaseFirst = resolve;

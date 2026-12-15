@@ -5,7 +5,7 @@ import {
   filterCorrectionBlocksByDictionary,
   normalizeDictionaryWord,
 } from "./local-dictionary";
-import type { TextCorrectionBlock } from "./types";
+import type { TextCorrectionBlock } from "../api/text-correction";
 
 test("normalizeDictionaryWord trims and lowercases values", () => {
   assert.equal(normalizeDictionaryWord("  Teh  "), "teh");
