@@ -19,6 +19,8 @@ flowchart LR
 - `config`: das Konfigurationsaggregat `TextbuddyProperties` und die Auswahl der LLM-Implementierung.
 - `frontend`: eine TypeScript-/Tiptap-Insel; keine zweite eigenständige Webanwendung.
 
+Der Browser und der [Euro-Office-Prototyp](../prototypes/rrb/euro-office/README.md) verwenden für LanguageTool denselben [TypeScript-Client](../frontend/src/api/text-correction.ts). Er prüft den zurückgegebenen Originaltext und alle UTF-16-Bereiche. Im Browser übernimmt `apiFetch` den CSRF-Schutz. Der Desktop-Versuch verwendet den nativen HTTP-Zugriff auf die lokale Testinstanz. Beide Oberflächen ordnen Fundstellen selbst ihrem jeweiligen Dokumentmodell zu.
+
 ## HTTP-Verträge
 
 | Endpoint | Format | Zweck |

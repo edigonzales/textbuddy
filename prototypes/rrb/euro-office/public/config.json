@@ -1,0 +1,17 @@
+{
+  "name": "Textbuddy",
+  "guid": "asc.{477DDD02-03F7-47E1-957A-8B02DD1ED580}",
+  "version": "0.1.0",
+  "variations": [{
+    "description": "Textbuddy",
+    "url": "index.html",
+    "icons": ["icon.svg", "icon.svg"],
+    "EditorsSupport": ["word"],
+    "type": "panelRight",
+    "isViewer": true,
+    "isVisual": true,
+    "isInsideMode": true,
+    "initDataType": "none",
+    "buttons": []
+  }]
+}

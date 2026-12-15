@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Textbuddy</title>
+  <link rel="stylesheet" href="panel.css">
+  <script defer src="plugins.js"></script>
+  <script defer src="panel.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><img src="icon.svg" width="24" height="24" alt=""> Textbuddy</h1>
+      <p>Rechtschreibung und Grammatik</p>
+      <p class="language">Deutsch (Schweiz)</p>
+      <button id="check" disabled>Dokument prüfen</button>
+      <p id="status" role="status">Verbindung mit Euro-Office wird hergestellt …</p>
+      <p id="scope"></p>
+    </header>
+    <ol id="findings" aria-label="Befunde"></ol>
+    <footer>Nur Haupttext, ohne Tabellen, Kopf- und Fusszeilen. Die Prüfung läuft lokal auf diesem Mac.</footer>
+  </main>
+</body>
+</html>

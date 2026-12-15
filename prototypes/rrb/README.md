@@ -1,5 +1,9 @@
 # RRB-Prototypen
 
+Das [Euro-Office-Plugin](euro-office/README.md) prüft den Haupttext mit dem lokalen Textbuddy-Server. Es zeigt die LanguageTool-Befunde und wählt die Fundstelle im Dokument aus.
+
+## Kommentare und Revisionen
+
 Zwei eigenständige Versuche bearbeiten dieselbe synthetische [RRB-Datei](fixtures/rrb.docx) anhand der [vorgegebenen Befunde](cases.tsv). Das DOCX-Programm arbeitet auf einer neuen Ausgabedatei. Das Add-in arbeitet in der geöffneten Testkopie. Verwende für jeden Versuch mit Kommentar oder Revision wieder eine frische Kopie.
 
 | Fall | Erwartetes Ergebnis |

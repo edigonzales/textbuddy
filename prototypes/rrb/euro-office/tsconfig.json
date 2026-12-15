@@ -1,0 +1,5 @@
+{
+  "extends": "../../../frontend/tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["*.d.ts", "panel.ts", "document.ts"]
+}
