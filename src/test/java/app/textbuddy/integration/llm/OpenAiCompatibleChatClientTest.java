@@ -159,6 +159,21 @@ class OpenAiCompatibleChatClientTest {
     }
 
     @Test
+    void limitsTheEntireResponseToTwoMiBInUtf8Bytes() throws Exception {
+        String json = "{\"choices\":[{\"message\":{\"content\":\"Grüezi\"}}]}";
+        String atLimit = json + " ".repeat(2 * 1024 * 1024 - json.getBytes(StandardCharsets.UTF_8).length);
+        AtomicInteger requests = new AtomicInteger();
+        startServer(exchange -> writeJson(exchange, 200, requests.getAndIncrement() == 0 ? atLimit : atLimit + " "));
+
+        var client = newClient();
+        assertThat(client.completeText("System", "User")).isEqualTo("Grüezi");
+        assertThatThrownBy(() -> client.completeText("System", "User"))
+                .isInstanceOf(LlmProviderException.class)
+                .hasMessage("LLM-Antwort konnte nicht gelesen werden.");
+        assertThat(requests).hasValue(2);
+    }
+
+    @Test
     void doesNotRetryRateLimitsOrExposeTheProviderBody() throws Exception {
         AtomicInteger requestCount = new AtomicInteger();
         startServer(exchange -> {

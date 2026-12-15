@@ -18,6 +18,8 @@ import java.util.Objects;
 
 public final class OpenAiCompatibleChatClient {
 
+    private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
     private final TextbuddyProperties.Llm properties;
@@ -30,14 +32,14 @@ public final class OpenAiCompatibleChatClient {
         this.httpClient = Objects.requireNonNull(httpClient);
         this.objectMapper = Objects.requireNonNull(objectMapper);
         this.properties = Objects.requireNonNull(properties);
-
     }
 
     public String completeText(String systemPrompt, String userPrompt) {
         HttpRequest request = buildRequest(systemPrompt, userPrompt);
 
         try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.limiting(
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), MAX_RESPONSE_BYTES));
             ensureSuccessfulStatus(response.statusCode());
 
             JsonNode root = objectMapper.readTree(response.body());
