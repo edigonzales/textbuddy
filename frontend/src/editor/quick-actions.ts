@@ -1,7 +1,6 @@
 import type { Editor } from "@tiptap/core";
 
-import { apiFetch } from "./api-fetch";
-import { isApiLocked } from "./auth";
+import { apiFetch, exceedsTextLimit, isApiLocked } from "./api-fetch";
 import { dispatchWorkspaceBusy } from "./events";
 import { extractErrorMessage } from "./http-error";
 import { getPlainText } from "./plain-text";
@@ -76,12 +75,15 @@ export function mountQuickActions(
     workspaceStatus.setAttribute("role", state === "error" ? "alert" : "status");
   }
 
+  function unavailable(text: string): boolean {
+    return isApiLocked(root) || running || root.dataset.workspaceBusy === "true"
+      || exceedsTextLimit(root, text) || !text.trim();
+  }
+
   function syncAvailability(): void {
-    const unavailable = isApiLocked(root) || running
-      || root.dataset.workspaceBusy === "true";
-    const hasText = getPlainText(editor).trim().length > 0;
-    plainLanguage.disabled = unavailable || !hasText;
-    summary.disabled = unavailable || !hasText;
+    const disabled = unavailable(getPlainText(editor));
+    plainLanguage.disabled = disabled;
+    summary.disabled = disabled;
   }
 
   function requestBody(action: QuickAction, original: string): QuickActionRequestBody {
@@ -94,15 +96,7 @@ export function mountQuickActions(
 
   async function runAction(action: QuickAction, retryRequest?: QuickActionRequestBody): Promise<void> {
     const original = retryRequest?.text ?? getPlainText(editor);
-    if (isApiLocked(root)) {
-      setStatus("error", t("quickAction.status.authRequired"));
-      syncAvailability();
-      return;
-    }
-    if (!original.trim() || running || root.dataset.workspaceBusy === "true") {
-      syncAvailability();
-      return;
-    }
+    if (unavailable(original)) return;
 
     const definition = ACTIONS[action];
     const body = retryRequest ?? requestBody(action, original);

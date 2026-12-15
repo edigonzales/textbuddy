@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-@SpringBootTest
+@SpringBootTest(properties = "textbuddy.input.max-text-length=1234")
 class HomePageMvcTest {
 
     @Autowired
@@ -32,6 +32,8 @@ class HomePageMvcTest {
                 .andExpect(content().string(containsString("data-testid=\"skip-link\"")))
                 .andExpect(content().string(containsString("data-auth-enabled=\"false\"")))
                 .andExpect(content().string(containsString("data-testid=\"editor-island-root\"")))
+                .andExpect(content().string(containsString("data-max-text-length=\"1234\"")))
+                .andExpect(content().string(containsString("bis 1234 Zeichen")))
                 .andExpect(content().string(containsString("data-testid=\"document-import-input\"")))
                 .andExpect(content().string(containsString("accept=\".pdf,.docx,.pptx,.xlsx,.html,.md,.adoc,.txt,.png,.jpg,.jpeg,.tif,.tiff\"")))
                 .andExpect(content().string(containsString("/editor/editor-island.css")))

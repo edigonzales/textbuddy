@@ -3,19 +3,6 @@ import type { CorrectionStateChangedDetail, WorkspaceBusyChangedDetail } from ".
 type WorkspaceMode = "transform" | "validate";
 type ValidationPanel = "correction" | "advisor" | null;
 
-export interface CorrectionRailVisibilityState {
-  mode: WorkspaceMode;
-  count: number;
-  dismissed: boolean;
-  busy: boolean;
-  view: WorkspaceBusyChangedDetail["view"];
-}
-
-export function shouldShowCorrectionRail(state: CorrectionRailVisibilityState): boolean {
-  return state.mode === "validate" && state.count > 0 && !state.dismissed
-    && !state.busy && state.view === "editor";
-}
-
 export function dismissedAfterCorrectionCountChange(
   dismissed: boolean,
   previousCount: number,
@@ -70,7 +57,11 @@ export function mountWorkspaceShell(): void {
     const open = railShouldBeOpen();
     rail.hidden = !open;
     correctionPanel.hidden = !open || activePanel !== "correction";
-    advisorPanel.hidden = !open || activePanel !== "advisor";
+    const hideAdvisor = !open || activePanel !== "advisor";
+    if (advisorPanel.hidden !== hideAdvisor) {
+      advisorPanel.hidden = hideAdvisor;
+      root.dispatchEvent(new Event("advisor:visibility-changed"));
+    }
     rail.setAttribute("aria-hidden", open ? "false" : "true");
     correctionButton.setAttribute("aria-expanded", open && activePanel === "correction" ? "true" : "false");
     advisorButton.setAttribute("aria-expanded", open && activePanel === "advisor" ? "true" : "false");
@@ -102,7 +93,9 @@ export function mountWorkspaceShell(): void {
     correctionButton.setAttribute("aria-disabled", correctionButton.disabled ? "true" : "false");
     modeBadge.textContent = String(count);
     modeBadge.hidden = count === 0;
-    dismissed = dismissedAfterCorrectionCountChange(dismissed, previousCount, count, mode);
+    if (activePanel !== "advisor") {
+      dismissed = dismissedAfterCorrectionCountChange(dismissed, previousCount, count, mode);
+    }
     if (previousCount === 0 && count > 0 && mode === "validate" && activePanel === null) {
       activePanel = "correction";
     }
@@ -120,8 +113,6 @@ export function mountWorkspaceShell(): void {
     activePanel = panel;
     dismissed = false;
     syncRail();
-    root.dispatchEvent(new CustomEvent("validation:panel-changed", { bubbles: true, detail: { panel } }));
-    if (panel === "advisor") root.dispatchEvent(new CustomEvent("advisor:opened", { bubbles: true }));
     if (mobileQuery.matches) closeButtons.find((button) => !button.closest("[hidden]"))?.focus();
   }
 
@@ -155,22 +146,20 @@ export function mountWorkspaceShell(): void {
     retryButton?.toggleAttribute("hidden", detail.state !== "error");
     updateCount(detail.count);
   });
-  root.addEventListener("workspace:open-correction", (event) => {
-    const detail = (event as CustomEvent<{ index?: number }>).detail;
-    setMode("validate");
+  root.addEventListener("click", (event) => {
+    if (busy || !(event.target instanceof Element)) return;
+    const mark = event.target.closest<HTMLElement>("[data-correction-index]");
+    if (!mark) return;
     railOpener = correctionButton;
     activePanel = "correction";
     dismissed = false;
-    syncRail();
-    root.dispatchEvent(new CustomEvent("validation:panel-changed", {
-      bubbles: true,
-      detail: { panel: "correction" },
-    }));
-    const item = correctionPanel.querySelector<HTMLElement>(`[data-correction-focus-index='${detail?.index ?? 0}']`);
-    window.setTimeout(() => {
+    setMode("validate");
+    const item = correctionPanel.querySelector<HTMLElement>(`[data-correction-focus-index='${mark.dataset.correctionIndex}']`);
+    // Tiptap also schedules editor focus for the next frame.
+    requestAnimationFrame(() => {
       item?.scrollIntoView({ block: "center" });
       item?.focus();
-    }, 0);
+    });
   });
   root.addEventListener("workspace:busy-changed", (event) => {
     const detail = (event as CustomEvent<WorkspaceBusyChangedDetail>).detail;

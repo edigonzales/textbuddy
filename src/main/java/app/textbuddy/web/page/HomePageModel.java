@@ -6,6 +6,7 @@ import java.util.Map;
 public record HomePageModel(
         String title,
         HomeAuthModel auth,
+        int maxTextLength,
         List<String> documentImportFormats,
         String documentImportAccept,
         String uiLocaleLanguage,

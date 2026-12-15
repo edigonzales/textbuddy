@@ -1,5 +1,6 @@
 package app.textbuddy.web.page;
 
+import app.textbuddy.config.TextbuddyProperties;
 import app.textbuddy.document.DocumentImportFormatCatalog;
 import app.textbuddy.web.i18n.UiMessageCatalog;
 import tools.jackson.core.JacksonException;
@@ -21,17 +22,20 @@ public class HomeController {
     private final HomeAuthSupport homeAuthSupport;
     private final UiMessageCatalog uiMessageCatalog;
     private final ObjectMapper objectMapper;
+    private final int maxTextLength;
 
     public HomeController(
             DocumentImportFormatCatalog documentImportFormatCatalog,
             HomeAuthSupport homeAuthSupport,
             UiMessageCatalog uiMessageCatalog,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            TextbuddyProperties properties
     ) {
         this.documentImportFormatCatalog = documentImportFormatCatalog;
         this.homeAuthSupport = homeAuthSupport;
         this.uiMessageCatalog = uiMessageCatalog;
         this.objectMapper = objectMapper;
+        this.maxTextLength = properties.getInput().getMaxTextLength();
     }
 
     @GetMapping("/")
@@ -50,6 +54,7 @@ public class HomeController {
         model.addAttribute("page", new HomePageModel(
                 messages.getOrDefault("home.meta.title", "Textbuddy Workspace"),
                 auth,
+                maxTextLength,
                 documentImportFormatCatalog.labels(),
                 documentImportFormatCatalog.acceptAttribute(),
                 uiLocale.getLanguage(),

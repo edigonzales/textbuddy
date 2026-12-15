@@ -16,6 +16,7 @@ export function findEditorElements(): EditorElements | null {
     mirror: query<HTMLTextAreaElement>(root, "[data-editor-mirror]"),
     characterCount: query<HTMLElement>(root, "[data-editor-count='characters']"),
     wordCount: query<HTMLElement>(root, "[data-editor-count='words']"),
+    textLimit: query<HTMLElement>(root, "[data-text-limit]"),
     undoButton: query<HTMLButtonElement>(root, "[data-editor-action='undo']"),
     redoButton: query<HTMLButtonElement>(root, "[data-editor-action='redo']"),
   };

@@ -1,7 +1,6 @@
 import type { Editor } from "@tiptap/core";
 
-import { apiFetch } from "./api-fetch";
-import { isApiLocked } from "./auth";
+import { apiFetch, exceedsTextLimit, isApiLocked } from "./api-fetch";
 import { shouldTriggerCorrectionImmediately } from "./correction-scheduling";
 import { plainTextRangeToDocumentRange, setTextCorrections } from "./correction-mark-extension";
 import { extractErrorMessage } from "./http-error";
@@ -68,17 +67,13 @@ export function mountTextCorrectionBridge(
   let activeRequest: AbortController | null = null;
   let currentText = getPlainText(editor);
   let currentBlocks: TextCorrectionBlock[] = [];
-  let panelState: "idle" | "loading" | "success" | "error" = "idle";
-  let panelMessage = IDLE_MESSAGE;
   const dictionaryWords = new Set(loadDictionaryWords());
-  let visibleBlockCount = 0;
 
   function setPanelState(
-    state: "idle" | "loading" | "success" | "error",
+    state: CorrectionStateChangedDetail["state"],
     message: string,
+    count = 0,
   ): void {
-    panelState = state;
-    panelMessage = message;
     elements.panel.dataset.correctionState = state;
     elements.panel.setAttribute("aria-busy", state === "loading" ? "true" : "false");
     elements.status.setAttribute("role", state === "error" ? "alert" : "status");
@@ -88,21 +83,9 @@ export function mountTextCorrectionBridge(
     root.dispatchEvent(
       new CustomEvent<CorrectionStateChangedDetail>("correction:state-changed", {
         bubbles: true,
-        detail: { state, message, count: visibleBlockCount },
+        detail: { state, message, count },
       }),
     );
-  }
-
-  function abortActiveRequest(): void {
-    activeRequest?.abort();
-    activeRequest = null;
-  }
-
-  function clearCorrections(): void {
-    currentBlocks = [];
-    visibleBlockCount = 0;
-    setTextCorrections(editor, []);
-    elements.list.replaceChildren();
   }
 
   function focusProblem(block: TextCorrectionBlock): void {
@@ -134,18 +117,20 @@ export function mountTextCorrectionBridge(
     dictionaryWords.add(normalizedWord);
     elements.dictionaryInput.value = "";
     elements.dictionaryInput.setCustomValidity("");
-    renderDictionaryWords();
-    refreshRenderedState();
-    saveDictionaryWords([...dictionaryWords]);
+    updateDictionary();
   }
 
   function removeDictionaryWord(word: string): void {
     if (!dictionaryWords.delete(word)) {
       return;
     }
-    renderDictionaryWords();
-    refreshRenderedState();
+    updateDictionary();
+  }
+
+  function updateDictionary(): void {
     saveDictionaryWords([...dictionaryWords]);
+    renderDictionaryWords();
+    if (currentBlocks.length) renderProblems();
   }
 
   function createProblemItem(
@@ -163,7 +148,6 @@ export function mountTextCorrectionBridge(
 
     item.className = "problem-item";
     item.dataset.testid = "correction-problem-item";
-    item.dataset.correctionItemIndex = String(index);
     item.setAttribute("role", "listitem");
     header.type = "button";
     header.className = "problem-item-head problem-focus-button";
@@ -218,25 +202,13 @@ export function mountTextCorrectionBridge(
     return item;
   }
 
-  function visibleBlocks(original: string): TextCorrectionBlock[] {
-    return filterCorrectionBlocksByDictionary(original, currentBlocks, dictionaryWords);
-  }
-
-  function renderProblems(
-    original: string,
-    state: "idle" | "loading" | "success" | "error",
-    message?: string,
-  ): void {
-    const blocks = visibleBlocks(original);
-    visibleBlockCount = blocks.length;
-    setTextCorrections(editor, blocks.map(({ offset, length }) => ({ offset, length })));
+  function renderProblems(): void {
+    const blocks = filterCorrectionBlocksByDictionary(currentText, currentBlocks, dictionaryWords);
+    setTextCorrections(editor, blocks);
     elements.list.replaceChildren(
-      ...blocks.map((block, index) => createProblemItem(original, block, index)),
+      ...blocks.map((block, index) => createProblemItem(currentText, block, index)),
     );
-    setPanelState(
-      state,
-      state === "success" ? problemCountMessage(blocks.length) : (message ?? panelMessage),
-    );
+    setPanelState("success", problemCountMessage(blocks.length), blocks.length);
   }
 
   function renderDictionaryWords(): void {
@@ -260,18 +232,6 @@ export function mountTextCorrectionBridge(
         return item;
       }),
     );
-  }
-
-  function refreshRenderedState(): void {
-    if (isApiLocked(root)) {
-      clearCorrections();
-      setPanelState("error", AUTH_REQUIRED_MESSAGE);
-    } else if (!currentText.trim()) {
-      clearCorrections();
-      setPanelState("idle", IDLE_MESSAGE);
-    } else {
-      renderProblems(currentText, panelState, panelState === "success" ? undefined : panelMessage);
-    }
   }
 
   async function requestCorrections(
@@ -304,17 +264,12 @@ export function mountTextCorrectionBridge(
         throw new Error(ERROR_MESSAGE);
       }
       currentBlocks = payload.blocks;
-      renderProblems(originalText, "success");
+      renderProblems();
     } catch (error) {
       if (isAbortError(error) || requestId !== latestRequestId) {
         return;
       }
-      currentBlocks = [];
-      renderProblems(
-        originalText,
-        "error",
-        error instanceof Error && error.message.trim() ? error.message : ERROR_MESSAGE,
-      );
+      setPanelState("error", error instanceof Error && error.message.trim() ? error.message : ERROR_MESSAGE);
     } finally {
       if (activeRequest === controller) {
         activeRequest = null;
@@ -322,12 +277,11 @@ export function mountTextCorrectionBridge(
     }
   }
 
-  function scheduleCorrection(
-    previousText: string,
-    nextText: string,
-    options: { forceFullCheck?: boolean; immediate?: boolean } = {},
-  ): void {
-    if (!options.forceFullCheck && previousText === nextText) {
+  function scheduleCorrection(nextText: string, force = false): void {
+    const previousText = currentText;
+    if (!force && previousText === nextText) {
+      // A paragraph and a hard break share one LF but occupy different editor positions.
+      if (currentBlocks.length) renderProblems();
       return;
     }
 
@@ -336,24 +290,26 @@ export function mountTextCorrectionBridge(
       window.clearTimeout(debounceHandle);
       debounceHandle = undefined;
     }
-    abortActiveRequest();
+    activeRequest?.abort();
+    activeRequest = null;
     currentText = nextText;
-    clearCorrections();
+    currentBlocks = [];
+    setTextCorrections(editor, []);
+    elements.list.replaceChildren();
 
     if (isApiLocked(root)) {
       setPanelState("error", AUTH_REQUIRED_MESSAGE);
       return;
     }
-    if (!nextText.trim()) {
+    if (exceedsTextLimit(root, nextText) || !nextText.trim()) {
       setPanelState("idle", IDLE_MESSAGE);
       return;
     }
 
     const requestId = latestRequestId;
     const language = selectedLanguage(elements);
-    const immediate = options.immediate ?? options.forceFullCheck ??
-      shouldTriggerCorrectionImmediately(previousText, nextText);
-    renderProblems(nextText, "loading", immediate ? LOADING_MESSAGE : DEBOUNCE_MESSAGE);
+    const immediate = force || shouldTriggerCorrectionImmediately(previousText, nextText);
+    setPanelState("loading", immediate ? LOADING_MESSAGE : DEBOUNCE_MESSAGE);
 
     const execute = () => {
       debounceHandle = undefined;
@@ -373,37 +329,10 @@ export function mountTextCorrectionBridge(
   elements.dictionaryInput.addEventListener("input", () => {
     elements.dictionaryInput.setCustomValidity("");
   });
-  elements.languageSelect.addEventListener("change", () => {
-    scheduleCorrection("", currentText, { forceFullCheck: true, immediate: true });
-  });
-  root.addEventListener("correction:retry", () => {
-    scheduleCorrection("", currentText, { forceFullCheck: true, immediate: true });
-  });
-  root.addEventListener("click", (event) => {
-    const target = event.target;
-    const mark = target instanceof Element
-      ? target.closest<HTMLElement>("[data-correction-index]")
-      : null;
-    if (mark) {
-      root.dispatchEvent(
-        new CustomEvent<{ index: number }>("workspace:open-correction", {
-          bubbles: true,
-          detail: { index: Number.parseInt(mark.dataset.correctionIndex ?? "0", 10) || 0 },
-        }),
-      );
-    }
-  });
+  elements.languageSelect.addEventListener("change", () => scheduleCorrection(currentText, true));
+  root.addEventListener("correction:retry", () => scheduleCorrection(currentText, true));
   root.addEventListener("editor:text-changed", (event) => {
-    const nextText = (event as CustomEvent<EditorTextChangedDetail>).detail.text;
-    const previousText = currentText;
-    currentText = nextText;
-    scheduleCorrection(previousText, nextText);
-  });
-
-  root.addEventListener("validation:panel-changed", (event) => {
-    if ((event as CustomEvent<{ panel: string }>).detail.panel === "correction") {
-      renderProblems(currentText, panelState);
-    }
+    scheduleCorrection((event as CustomEvent<EditorTextChangedDetail>).detail.text);
   });
 
   renderDictionaryWords();

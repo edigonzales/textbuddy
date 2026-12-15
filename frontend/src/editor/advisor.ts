@@ -1,8 +1,7 @@
 import type { Editor } from "@tiptap/core";
 
-import { apiFetch } from "./api-fetch";
-import { isApiLocked } from "./auth";
-import { plainTextRangeToDocumentRange, setTextCorrections } from "./correction-mark-extension";
+import { apiFetch, exceedsTextLimit, isApiLocked } from "./api-fetch";
+import { plainTextRangeToDocumentRange, setAdvisorMark } from "./correction-mark-extension";
 import { dispatchWorkspaceBusy } from "./events";
 import { extractErrorMessage } from "./http-error";
 import { getPlainText } from "./plain-text";
@@ -104,8 +103,9 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
 
   function syncActions(): void {
     const locked = isApiLocked(root) || root.dataset.workspaceBusy === "true";
-    startButton.disabled = locked || selectedDocuments.size === 0 || !getPlainText(editor).trim()
-      || activeController !== null;
+    const text = getPlainText(editor);
+    startButton.disabled = locked || selectedDocuments.size === 0 || activeController !== null
+      || exceedsTextLimit(root, text) || !text.trim();
     previewButton.hidden = findings.length === 0;
     previewButton.disabled = locked || !findings.some((finding) => finding.selected);
   }
@@ -115,16 +115,18 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
     originalText = null;
     findingsElement.replaceChildren();
     previewButton.hidden = true;
-    setTextCorrections(editor, []);
+    setAdvisorMark(editor, null);
     setStatus(message);
     syncActions();
   }
 
   function focusFinding(finding: FindingState): void {
-    if (originalText !== getPlainText(editor)) return;
-    setTextCorrections(editor, [{ offset: finding.start, length: finding.end - finding.start }]);
+    if (originalText !== getPlainText(editor)
+      || originalText.slice(finding.start, finding.end) !== finding.matchedText) return;
     const range = plainTextRangeToDocumentRange(editor.state.doc, finding.start, finding.end - finding.start);
-    if (range) editor.chain().focus().setTextSelection(range).run();
+    if (!range) return;
+    setAdvisorMark(editor, range);
+    editor.chain().focus().setTextSelection(range).run();
   }
 
   function renderFindings(): void {
@@ -259,10 +261,12 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
     if (activeController || root.dataset.workspaceBusy === "true") return;
     const text = getPlainText(editor);
     if (isApiLocked(root)) { setStatus(t("advisor.authRequired"), true); return; }
+    if (exceedsTextLimit(root, text)) return;
     if (!text.trim()) { setStatus(t("advisor.emptyText"), true); return; }
     if (!selectedDocuments.size) { setStatus(t("advisor.selectDocument"), true); return; }
     const controller = new AbortController();
     activeController = controller;
+    setAdvisorMark(editor, null);
     findings = [];
     let checked = 0;
     let total = 0;
@@ -365,14 +369,14 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
   reloadButton.addEventListener("click", () => void loadDocuments());
   previewButton.addEventListener("click", openReview);
   root.addEventListener("workspace:busy-changed", syncActions);
-  root.addEventListener("advisor:opened", () => {
-    setTextCorrections(editor, []);
+  root.addEventListener("advisor:visibility-changed", () => {
+    if (panel.hidden) {
+      setAdvisorMark(editor, null);
+      return;
+    }
     if (isApiLocked(root)) setStatus(t("advisor.authRequired"), true);
     else void loadDocuments();
     syncActions();
-  });
-  root.addEventListener("validation:panel-changed", (event) => {
-    if ((event as CustomEvent<{ panel: string }>).detail.panel !== "advisor") setTextCorrections(editor, []);
   });
   root.addEventListener("editor:text-changed", () => {
     if (root.dataset.reviewSource === "advisor") return;

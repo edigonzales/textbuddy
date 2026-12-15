@@ -1,7 +1,6 @@
 import type { Editor } from "@tiptap/core";
 
-import { apiFetch } from "./api-fetch";
-import { isApiLocked } from "./auth";
+import { apiFetch, isApiLocked } from "./api-fetch";
 import { getPlainText, plainTextDocument } from "./plain-text";
 import { dispatchWorkspaceBusy } from "./events";
 import { extractErrorMessage } from "./http-error";

@@ -131,7 +131,7 @@
             data-testid="editor-island-root"
             data-auth-enabled="${Boolean.toString(page.auth().enabled())}"
             data-authenticated="${Boolean.toString(page.auth().authenticated())}"
-            data-auth-login-url="${page.auth().loginUrl()}"
+            data-max-text-length="${page.maxTextLength()}"
             data-csrf-header="${page.csrfHeaderName()}"
             data-csrf-token="${page.csrfToken()}"
             data-ui-locale="${page.uiLocaleLanguage()}"
@@ -145,6 +145,9 @@
                     <p class="sr-only">${page.t("editor.shell.copy")}</p>
 
                     <p class="workspace-status" data-workspace-status data-testid="workspace-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+                    <p class="workspace-status" data-text-limit data-testid="text-limit" role="status" hidden>
+                        ${page.t("editor.textLimit").replace("{max}", Integer.toString(page.maxTextLength()))}
+                    </p>
 
                     <div class="editor-toolbar" data-testid="editor-toolbar">
                         <div class="editor-toolbar-group">

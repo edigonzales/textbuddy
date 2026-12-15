@@ -8,6 +8,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import { Slice } from "@tiptap/pm/model";
 
 import { mountAdvisor } from "./advisor";
+import { exceedsTextLimit } from "./api-fetch";
 import { TextCorrectionDecorationExtension } from "./correction-mark-extension";
 import {
   findCorrectionElements,
@@ -24,8 +25,8 @@ import type { EditorElements, WorkspaceBusyChangedDetail } from "./types";
 import { t } from "./ui-i18n";
 
 function syncUndoRedoState(elements: EditorElements, editor: Editor, busy = false): void {
-  elements.undoButton.disabled = busy || !editor.can().chain().focus().undo().run();
-  elements.redoButton.disabled = busy || !editor.can().chain().focus().redo().run();
+  elements.undoButton.disabled = busy || !editor.can().undo();
+  elements.redoButton.disabled = busy || !editor.can().redo();
 }
 
 function syncTextState(elements: EditorElements, editor: Editor): void {
@@ -35,6 +36,7 @@ function syncTextState(elements: EditorElements, editor: Editor): void {
   elements.mirror.value = text;
   elements.characterCount.textContent = String(text.length);
   elements.wordCount.textContent = String(wordCount);
+  elements.textLimit.hidden = !exceedsTextLimit(elements.root, text);
   elements.surface.dataset.editorEmpty = text.length === 0 ? "true" : "false";
 
   dispatchTextChanged(elements.root, { text });
@@ -80,7 +82,6 @@ export function mountEditorIsland(): void {
     },
     onUpdate: ({ editor: activeEditor }) => {
       syncTextState(elements, activeEditor);
-      syncUndoRedoState(elements, activeEditor, workspaceBusy);
     },
     onTransaction: ({ editor: activeEditor }) => {
       syncUndoRedoState(elements, activeEditor, workspaceBusy);
@@ -89,7 +90,7 @@ export function mountEditorIsland(): void {
 
   elements.root.addEventListener("workspace:busy-changed", (event) => {
     workspaceBusy = (event as CustomEvent<WorkspaceBusyChangedDetail>).detail.busy;
-    editor.setEditable(!workspaceBusy);
+    editor.setEditable(!workspaceBusy, false);
     syncUndoRedoState(elements, editor, workspaceBusy);
   });
 

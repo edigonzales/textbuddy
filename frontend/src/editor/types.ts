@@ -8,6 +8,7 @@ export interface EditorElements {
   mirror: HTMLTextAreaElement;
   characterCount: HTMLElement;
   wordCount: HTMLElement;
+  textLimit: HTMLElement;
   undoButton: HTMLButtonElement;
   redoButton: HTMLButtonElement;
 }

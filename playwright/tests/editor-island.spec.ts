@@ -334,6 +334,47 @@ test("clicking a correction mark switches mode and focuses its finding", async (
   await expect(page.getByRole("button", { name: /Problem 1: teh/ })).toBeFocused();
 });
 
+test("marks follow identical plain text across soft breaks, paragraphs and undo", async ({ page }) => {
+  await stubCorrection(page);
+  await page.goto("/");
+  const input = page.getByTestId("editor-input");
+  const mark = page.getByTestId("correction-mark");
+  await input.pressSequentially("A");
+  await input.press("Shift+Enter");
+  await input.pressSequentially("teh.");
+  await expect(mark).toHaveText("teh");
+  await input.press("ControlOrMeta+a");
+  await input.evaluate((node) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "A\nteh.");
+    node.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(input.locator("p")).toHaveCount(2);
+  await expect(mark).toHaveText("teh");
+  await page.getByTestId("editor-undo").click();
+  await expect(input.locator("p")).toHaveCount(1);
+  await expect(mark).toHaveText("teh");
+});
+
+test("dictionary changes keep mark indices aligned with the visible problems", async ({ page }) => {
+  await page.route("**/api/text-correction", async (route) => {
+    const { text } = route.request().postDataJSON() as CorrectionRequestPayload;
+    const block = correctionResponse(text).blocks[0];
+    await route.fulfill({ json: { original: text, blocks: [block, { ...block, offset: text.indexOf("xyz") }] } });
+  });
+  await page.goto("/");
+  await enterText(page, "teh xyz.");
+  await page.getByTestId("workspace-mode-validate").click();
+  await page.getByTestId("dictionary-add-problem").first().click();
+  const marks = page.getByTestId("correction-mark");
+  await expect(marks).toHaveText("xyz");
+  await marks.click();
+  await expect(page.getByRole("button", { name: "Problem 1: xyz" })).toBeFocused();
+  await page.getByTestId("dictionary-shell").locator("summary").click();
+  await page.getByTestId("dictionary-word-remove").click();
+  await expect(marks).toHaveText(["teh", "xyz"]);
+});
+
 test("correction marks and applies UTF-16 ranges across and between plaintext paragraphs", async ({ page }) => {
   const original = "📄 Einleitung\n\nlinks\nrechts Schluss.";
   const joined = "📄 Einleitung\n\n Schluss.";
@@ -358,6 +399,39 @@ test("correction marks and applies UTF-16 ranges across and between plaintext pa
   await expect(page.getByTestId("editor-input").locator("p").last().getByTestId("correction-mark")).toHaveCount(1);
   await page.getByTestId("correction-suggestion").click();
   await expect(page.getByTestId("editor-mirror")).toHaveValue("📄 Einleitung\n\nNeuer Schluss.");
+});
+
+test("advisor focus stays independent of late spelling results and panel changes", async ({ page }) => {
+  let finishCorrection!: () => void;
+  const pending = new Promise<void>((resolve) => { finishCorrection = resolve; });
+  await page.route("**/api/text-correction", async (route) => {
+    await pending;
+    await route.fulfill({ json: correctionResponse(route.request().postDataJSON().text) });
+  });
+  await page.goto("/");
+  await enterText(page, "📄 Einleitung\n\nteh Bitte\u00a0downloaden Sie das Formular.");
+  await page.getByTestId("workspace-mode-validate").click();
+  await page.getByTestId("advisor-toggle").click();
+  await page.locator("[data-testid=advisor-document-checkbox][value=empfehlungen-anglizismen-maerz-2020]").check();
+  await page.getByTestId("advisor-start").click();
+  await page.getByTestId("advisor-finding-focus").click();
+  const advisorMark = page.getByTestId("advisor-mark");
+  const correction = page.getByTestId("correction-mark");
+  await expect(advisorMark).toHaveText("downloaden");
+  finishCorrection();
+  await expect(page.getByTestId("correction-mode-badge")).toHaveText("1");
+  await expect(correction).toHaveCount(0);
+  await advisorMark.click();
+  await expect(page.getByTestId("advisor-panel")).toBeVisible();
+  await page.getByTestId("correction-results-toggle").click();
+  await expect(advisorMark).toHaveCount(0);
+  await expect(correction).toHaveText("teh");
+  await page.getByTestId("advisor-toggle").click();
+  await page.getByTestId("advisor-finding-focus").click();
+  await page.getByTestId("advisor-toggle").click();
+  await expect(correction).toHaveText("teh");
+  await correction.click();
+  await expect(page.getByRole("button", { name: /Problem 1: teh/ })).toBeFocused();
 });
 
 test("advisor uses the bundled catalog and reviews changes without another backend call", async ({ page }) => {
@@ -395,7 +469,7 @@ test("advisor uses the bundled catalog and reviews changes without another backe
   await expect(findings.first().getByRole("link", { name: "PDF öffnen" }))
     .toHaveAttribute("href", /\/api\/advisor\/doc\/empfehlungen-anglizismen-maerz-2020#page=\d+/u);
   await page.getByTestId("advisor-finding-focus").first().click();
-  await expect(page.getByTestId("correction-mark")).toHaveText("downloaden");
+  await expect(page.getByTestId("advisor-mark")).toHaveText("downloaden");
   await page.getByTestId("advisor-decision").nth(1).click();
   await preview.click();
 
@@ -564,6 +638,40 @@ test("correction sends one request for a 50000-character document", async ({ pag
 
   expect(payloads).toHaveLength(1);
   expect(payloads[0]?.text).toBe(text);
+});
+
+test("long imports keep the whole text and resume checks at the UTF-16 limit", async ({ page }) => {
+  const requests: string[] = [];
+  await page.route("**/api/text-correction", async (route) => {
+    const { text } = route.request().postDataJSON() as CorrectionRequestPayload;
+    requests.push(text);
+    await route.fulfill({ json: correctionResponse(text) });
+  });
+  await page.goto("/");
+  const atLimit = "📄\n" + "a".repeat(49_996) + ".";
+  const overLimit = atLimit + ".";
+  await page.getByTestId("document-import-input").setInputFiles({
+    name: "lang.txt", mimeType: "text/plain", buffer: Buffer.from(overLimit),
+  });
+  await expect(page.getByTestId("editor-mirror")).toHaveValue(overLimit);
+  const warning = page.getByTestId("text-limit");
+  await expect(warning).toContainText("50000");
+  await expect(page.getByTestId("editor-download")).toBeEnabled();
+  await expect(page.getByTestId("mvp-action-plain-language")).toBeDisabled();
+  await expect(page.getByTestId("mvp-summary-option")).toBeDisabled();
+  await page.getByTestId("workspace-mode-validate").click();
+  await page.getByTestId("workspace-language").selectOption("de-CH");
+  await page.getByTestId("advisor-toggle").click();
+  await page.getByTestId("advisor-document-checkbox").first().check();
+  await expect(page.getByTestId("advisor-start")).toBeDisabled();
+  await expect(page.getByTestId("correction-retry")).toBeHidden();
+  expect(requests).toHaveLength(0);
+  await enterText(page, atLimit);
+  await expect(warning).toBeHidden();
+  await expect(page.getByTestId("advisor-start")).toBeEnabled();
+  await expect(page.getByTestId("mvp-action-plain-language")).toBeEnabled();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0]).toBe(atLimit);
 });
 
 test("correction aborts an older request and ignores its late response", async ({ page }) => {

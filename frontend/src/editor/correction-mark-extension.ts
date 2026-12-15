@@ -13,9 +13,13 @@ interface DocumentRange {
   to: number;
 }
 
-export const textCorrectionPluginKey = new PluginKey<DecorationSet>(
-  "textbuddyTextCorrections",
-);
+interface Marks {
+  corrections: DecorationSet;
+  advisor: DecorationSet | null;
+}
+
+const marksKey = new PluginKey<Marks>("textbuddyTextCorrections");
+const emptyMarks: Marks = { corrections: DecorationSet.empty, advisor: null };
 
 function buildBoundaryIndex(doc: ProseMirrorNode): number[] {
   const boundaries: number[] = [];
@@ -85,29 +89,20 @@ export const TextCorrectionDecorationExtension = Extension.create({
 
   addProseMirrorPlugins() {
     return [
-      new Plugin({
-        key: textCorrectionPluginKey,
+      new Plugin<Marks>({
+        key: marksKey,
         state: {
-          init: (_, state) => DecorationSet.create(state.doc, []),
-          apply: (transaction, decorationSet) => {
-            const nextDecorationSet = decorationSet.map(transaction.mapping, transaction.doc);
-            const corrections =
-              transaction.getMeta(textCorrectionPluginKey) as CorrectionRange[] | undefined;
-
-            if (!corrections) {
-              return nextDecorationSet;
-            }
-
-            if (corrections.length === 0) {
-              return DecorationSet.create(transaction.doc, []);
-            }
-
-            return buildDecorationSet(transaction.doc, corrections);
+          init: () => emptyMarks,
+          apply(transaction, marks) {
+            if (transaction.docChanged && !transaction.before.eq(transaction.doc)) return emptyMarks;
+            const update = transaction.getMeta(marksKey) as Partial<Marks> | undefined;
+            return update ? { ...marks, ...update } : marks;
           },
         },
         props: {
           decorations(state) {
-            return textCorrectionPluginKey.getState(state) ?? null;
+            const marks = marksKey.getState(state);
+            return marks?.advisor ?? marks?.corrections;
           },
         },
       }),
@@ -115,6 +110,14 @@ export const TextCorrectionDecorationExtension = Extension.create({
   },
 });
 
-export function setTextCorrections(editor: Editor, corrections: readonly CorrectionRange[]): void {
-  editor.view.dispatch(editor.state.tr.setMeta(textCorrectionPluginKey, [...corrections]));
+export function setTextCorrections(editor: Editor, ranges: readonly CorrectionRange[]): void {
+  const corrections = ranges.length ? buildDecorationSet(editor.state.doc, ranges) : DecorationSet.empty;
+  editor.view.dispatch(editor.state.tr.setMeta(marksKey, { corrections }));
+}
+
+export function setAdvisorMark(editor: Editor, range: DocumentRange | null): void {
+  const advisor = range && DecorationSet.create(editor.state.doc, [
+    Decoration.inline(range.from, range.to, { class: "textbuddy-correction-mark", "data-testid": "advisor-mark" }),
+  ]);
+  editor.view.dispatch(editor.state.tr.setMeta(marksKey, { advisor }));
 }
