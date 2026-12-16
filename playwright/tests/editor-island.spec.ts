@@ -37,6 +37,17 @@ async function enterText(page: Page, text: string): Promise<void> {
   await expect(page.getByTestId("editor-mirror")).toHaveValue(text);
 }
 
+async function pasteOverDocument(page: Page, text: string, html?: string): Promise<void> {
+  await page.getByTestId("editor-input").evaluate((node, data) => {
+    const { editor } = node as HTMLElement & { editor: { commands: { selectAll: () => void } } };
+    editor.commands.selectAll();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", data.text);
+    if (data.html) clipboardData.setData("text/html", data.html);
+    node.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, { text, html });
+}
+
 async function selectTextLanguage(page: Page, language: string): Promise<void> {
   await page.getByTestId("workspace-mode-validate").click();
   await page.getByTestId("workspace-language").selectOption(language);
@@ -252,13 +263,8 @@ test("editor keeps typed markers and formatted clipboard contents as plain text"
   await expect(input.locator(":scope > p")).toHaveCount(3);
 
   const pasted = "\n  📄 Absatz\t\u00a0mit Leerraum  \n\n\nLetzte Zeile \n";
-  await input.press("ControlOrMeta+a");
-  await input.evaluate((node, text) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", text.replace(/\n/g, "\r\n"));
-    clipboardData.setData("text/html", "<h1><strong>Absatz</strong></h1><ol><li><em>Letzte Zeile</em></li></ol>");
-    node.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  }, pasted);
+  await pasteOverDocument(page, pasted.replace(/\n/g, "\r\n"),
+    "<h1><strong>Absatz</strong></h1><ol><li><em>Letzte Zeile</em></li></ol>");
   await expect(mirror).toHaveValue(pasted);
   await expect(input.locator(":scope > p")).toHaveCount(6);
   await expect(input.locator(":scope > :not(p), :scope > p > :not(br)")).toHaveCount(0);
@@ -331,25 +337,29 @@ test("clicking a correction mark switches mode and focuses its finding", async (
 });
 
 test("marks follow identical plain text across soft breaks, paragraphs and undo", async ({ page }) => {
-  await stubCorrection(page);
+  const text = "Beschluss\nDas Archiv prüft Das Dokument.";
+  await page.route("**/api/text-correction", async route => {
+    const original = route.request().postDataJSON().text;
+    const blocks = original === text ? [text.indexOf("Das"), text.lastIndexOf("Das")].map(offset => ({
+      offset, length: 3, ruleId: "DE_CASE", message: "Grossschreibung", shortMessage: "", replacements: ["das"],
+    })) : [];
+    await route.fulfill({ json: { original, blocks } });
+  });
   await page.goto("/");
   const input = page.getByTestId("editor-input");
-  const mark = page.getByTestId("correction-mark");
-  await input.pressSequentially("A");
+  const marks = page.getByTestId("correction-mark");
+  await input.pressSequentially("Beschluss");
   await input.press("Shift+Enter");
-  await input.pressSequentially("teh.");
-  await expect(mark).toHaveText("teh");
-  await input.press("ControlOrMeta+a");
-  await input.evaluate((node) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", "A\nteh.");
-    node.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  });
+  await input.pressSequentially("Das Archiv prüft Das Dokument.");
+  await expect(marks).toHaveText(["Das", "Das"]);
+  await pasteOverDocument(page, text);
+  await expect(page.getByTestId("editor-mirror")).toHaveValue(text);
   await expect(input.locator("p")).toHaveCount(2);
-  await expect(mark).toHaveText("teh");
+  await expect(marks).toHaveText("Das");
+  expect(await marks.evaluate(mark => mark.previousSibling?.textContent)).toBe("Das Archiv prüft ");
   await page.getByTestId("editor-undo").click();
   await expect(input.locator("p")).toHaveCount(1);
-  await expect(mark).toHaveText("teh");
+  await expect(marks).toHaveText(["Das", "Das"]);
 });
 
 test("dictionary changes keep mark indices aligned with the visible problems", async ({ page }) => {
@@ -713,7 +723,8 @@ test("correction aborts an older request and ignores its late response", async (
 
   await enterText(page, "Das ist teh alt.");
   await expect.poll(() => calls).toBe(1);
-  await enterText(page, "Das ist sauber neu.");
+  await pasteOverDocument(page, "Das ist sauber neu.");
+  await expect(page.getByTestId("editor-mirror")).toHaveValue("Das ist sauber neu.");
   await expect.poll(() => calls).toBe(2);
   await expect(page.getByTestId("correction-results-toggle")).toBeDisabled();
 

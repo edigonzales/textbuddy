@@ -30,7 +30,17 @@ Textbuddy mit `./dev.sh` im lokalen Modus mit LLM-Stub starten. Die RRB-Kopie in
 
 **Deinstallation** – Euro-Office beenden. Im Finder mit ⇧⌘G den Ordner `~/Library/Application Support/asc.euro-office.Euro-Office/data/sdkjs-plugins/` öffnen. Ausschliesslich den Ordner `{477DDD02-03F7-47E1-957A-8B02DD1ED580}` in den Papierkorb verschieben und Euro-Office neu starten.
 
-## Desktop-Abnahme vom 15. Dezember 2026
+## Abnahme vom 16. Dezember 2026
+
+Euro-Office Desktop 9.3.8 (Build 544) auf macOS mit Plugin 0.1.1 und der Browser wurden mit dem lokalen Textbuddy-Server und LanguageTool 6.7 in Deutsch (Schweiz) geprüft.
+
+1. Die Testkopie öffnen und **Dokument prüfen** wählen. Bei unverändert 13 Absätzen und 564 UTF-16-Codeeinheiten blieb eine Tabelle ausgelassen. Die Seitenleiste zeigte genau einen Befund.
+2. **Fundstelle zeigen** wählen. Euro-Office markierte ausschliesslich die schliessende Klammer `)` bei `[287, 288)` (`UNPAIRED_BRACKETS`).
+3. Den gleichen Haupttext mit Absatzgrenzen im Browser prüfen. Auch dort blieb nur die Klammer markiert. In einer Gegenprobe mit «BBI» (grosses I) blieb die Rechtschreibmeldung erhalten. Bei «Beschluss» und dem Folgeabsatz «Das Archiv prüft Das Dokument.» blieb nur das zweite «Das» beanstandet.
+
+Der Server akzeptiert `BBl` (kleines L) ausschliesslich für die Schweizer Rechtschreibregel. Die API liefert für das RRB noch drei Befunde. Erst die beiden Oberflächen kennen die echten Absatzanfänge und können dort die zwei Vorschläge «Das» → «das» ausblenden. Manuelle Zeilenumbrüche innerhalb eines Absatzes lösen diese Ausnahme nicht aus.
+
+## Frühere Desktop-Abnahme vom 15. Dezember 2026
 
 Getestet auf macOS 15.8.3 (Apple Silicon) mit Euro-Office Desktop 9.3.8 (Build 544), Plugin 0.1.0, Java 25 und eingebettetem LanguageTool 6.7.
 
@@ -54,4 +64,4 @@ Der Editor liefert für jeden direkt im Haupttext liegenden Absatz einschliessli
 
 Vor jeder Auswahl liest derselbe Editorbefehl Text und Elementindizes erneut. Formatierungswechsel können die internen Positionen verschieben. Deshalb sucht er den eindeutigen Ausschnitt im ermittelten Absatz und vergleicht den tatsächlichen Bereichstext vor der Auswahl. Leere, mehrdeutige, absatzübergreifende und nicht verifizierbare Bereiche bleiben als «Manuell prüfen» sichtbar.
 
-Der Browser setzt Bereiche synchron im Tiptap-Dokument um. Euro-Office führt Lesen und Auswählen über serialisierte Editorbefehle aus. Der gemeinsame Ablauf endet heute bei [`checkText` und seinen Typen](../../../frontend/src/api/text-correction.ts). Eine gemeinsame `DocumentHost`-Schnittstelle würde derzeit keinen doppelten Ablauf entfernen. Für Word zuerst die Abbildung des Prüftexts auf Office.js-Bereiche und den erneuten Textvergleich im Word-Host prüfen.
+Der Browser setzt Bereiche synchron im Tiptap-Dokument um. Euro-Office führt Lesen und Auswählen über serialisierte Editorbefehle aus. Beide nutzen [`checkText`](../../../frontend/src/api/text-correction.ts) und den [Filter für Grossschreibung am Absatzanfang](../../../frontend/src/api/paragraph-case.ts). Eine gemeinsame `DocumentHost`-Schnittstelle würde derzeit keinen doppelten Ablauf entfernen. Für Word zuerst die Abbildung des Prüftexts auf Office.js-Bereiche und den erneuten Textvergleich im Word-Host prüfen.

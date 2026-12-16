@@ -39,8 +39,8 @@ function installEditor(xml) {
     const request = JSON.parse(body);
     state.requests.push({ url, method, headers, request });
     if (!state.status) return error();
-    const blocks = state.blocks.map(([offset, length]) => ({
-      offset, length, message: "Prüfen", shortMessage: "", ruleId: "TEST", replacements: [],
+    const blocks = state.blocks.map(([offset, length, ruleId = "TEST", replacements = []]) => ({
+      offset, length, message: "Prüfen", shortMessage: "", ruleId, replacements,
     }));
     complete({ statusCode: 0, responseStatus: state.status, responseText: JSON.stringify({ original: request.text, blocks }) });
   } };
@@ -65,6 +65,25 @@ async function openPanel(t) {
   await page.evaluate(() => Asc.plugin.init());
   return page;
 }
+
+test("only the unpaired bracket remains visible in the RRB after Swiss spelling and paragraph checks", async t => {
+  const page = await openPanel(t);
+  await page.evaluate(() => {
+    fixture.blocks = [[88, 3, "DE_CASE", ["das"]], [287, 1, "UNPAIRED_BRACKETS"], [410, 3, "DE_CASE", ["das"]]];
+  });
+  await page.locator("#check").click();
+  await expect(page.getByRole("status")).toHaveText("1 Befund");
+  await page.getByRole("button", { name: "Fundstelle zeigen" }).click();
+  assert.deepEqual(await page.evaluate(() => fixture.selections), [[5, ")"]]);
+
+  await page.evaluate(() => {
+    fixture.items.splice(0, fixture.items.length, { text: "🌱" }, { text: "" }, { text: "Der Rat prüft\nDas Dokument." });
+    fixture.blocks = [[4, 3, "DE_CASE", ["der"]], [18, 3, "DE_CASE", ["das"]]];
+  });
+  await page.locator("#check").click();
+  await page.getByRole("button", { name: "Fundstelle zeigen" }).click();
+  assert.deepEqual(await page.evaluate(() => fixture.selections), [[5, ")"], [2, "Das"]]);
+});
 
 test("checks the RRB on demand, reveals exact occurrences and invalidates stale findings", async t => {
   const page = await openPanel(t);

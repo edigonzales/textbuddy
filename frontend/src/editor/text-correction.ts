@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 
+import { filterParagraphCase } from "../api/paragraph-case";
 import { checkText, CorrectionError, type TextCorrectionBlock } from "../api/text-correction";
 import { apiFetch, exceedsTextLimit, isApiLocked } from "./api-fetch";
 import { shouldTriggerCorrectionImmediately } from "./correction-scheduling";
@@ -195,7 +196,11 @@ export function mountTextCorrectionBridge(
   }
 
   function renderProblems(): void {
-    const blocks = filterCorrectionBlocksByDictionary(currentText, currentBlocks, dictionaryWords);
+    const starts = new Set<number>();
+    // Each preceding paragraph has two ProseMirror boundaries but only one LF in plain text.
+    editor.state.doc.forEach((_, pos, index) => starts.add(pos - index));
+    const filtered = filterParagraphCase(currentText, currentBlocks, starts);
+    const blocks = filterCorrectionBlocksByDictionary(currentText, filtered, dictionaryWords);
     setTextCorrections(editor, blocks);
     elements.list.replaceChildren(
       ...blocks.map((block, index) => createProblemItem(currentText, block, index)),

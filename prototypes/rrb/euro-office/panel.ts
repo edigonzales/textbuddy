@@ -1,3 +1,4 @@
+import { filterParagraphCase } from "../../../frontend/src/api/paragraph-case";
 import {
   checkText, CorrectionError, type CorrectionTransport, type TextCorrectionBlock,
 } from "../../../frontend/src/api/text-correction";
@@ -95,7 +96,14 @@ check.onclick = async () => {
       other ? other + " weitere Elemente ausgelassen" : "",
     ].filter(Boolean).join(" · ");
     if (!text.trim()) return announce("Kein prüfbarer Haupttext.");
-    const blocks = await checkText({ text, language: "de-CH" }, transport);
+    const results = await checkText({ text, language: "de-CH" }, transport);
+    const starts = new Set<number>();
+    let offset = 0;
+    for (const paragraph of paragraphs) {
+      starts.add(offset);
+      offset += paragraph.text.length + 1;
+    }
+    const blocks = filterParagraphCase(text, results, starts);
     findings.replaceChildren(...blocks.map((block, index) => finding(snapshot, text, block, index)));
     announce(blocks.length === 0 ? "Keine Befunde" : blocks.length === 1 ? "1 Befund" : blocks.length + " Befunde");
   } catch (error) {
