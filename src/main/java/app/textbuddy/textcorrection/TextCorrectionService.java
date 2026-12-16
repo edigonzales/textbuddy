@@ -7,11 +7,13 @@ import org.springframework.stereotype.Service;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class TextCorrectionService {
 
     private static final String DEFAULT_LANGUAGE = "auto";
+    private static final Set<String> SWISS_ADMINISTRATIVE_TERMS = Set.of("BBl");
     private static final Comparator<LanguageToolMatch> MATCH_ORDER =
             Comparator.comparingInt(LanguageToolMatch::offset)
                     .thenComparingInt(LanguageToolMatch::length);
@@ -32,6 +34,9 @@ public class TextCorrectionService {
         String language = normalizeLanguage(request == null ? null : request.language());
         List<CorrectionBlock> blocks = languageToolClient.check(original, language).stream()
                 .filter(match -> hasValidRange(match, original))
+                .filter(match -> !"SWISS_GERMAN_SPELLER_RULE".equals(match.ruleId())
+                        || !SWISS_ADMINISTRATIVE_TERMS.contains(
+                                original.substring(match.offset(), match.offset() + match.length())))
                 .sorted(MATCH_ORDER)
                 .map(this::toCorrectionBlock)
                 .toList();
