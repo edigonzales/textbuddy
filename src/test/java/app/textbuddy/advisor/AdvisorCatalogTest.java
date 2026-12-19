@@ -2,6 +2,10 @@ package app.textbuddy.advisor;
 
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
@@ -9,10 +13,58 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AdvisorCatalogTest {
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "TOV-02 | TOV-01 | TOV-01",
+            "title: Institutionelle Sachlichkeit | title: '' | TOV-01.title",
+            "instruction: >- | missing: >- | instruction",
+            "RRB: Regierungsratsbeschluss | NEW: Anderes | profiles",
+            "[FACH] | [NEW] | profiles",
+            "[RRB] | [FACH] | ABK-01-a",
+            "[RECHT] | [] | profiles",
+            "engine: llm | engine: unknown | engine",
+            "engine: deterministic | engine: llm | ABK-01-a",
+            "engine: llm | engine: deterministic | TOV-01",
+            "ZAHL-07-a | OTHER | OTHER"
+    })
+    void rejectsInvalidBjdRulesAtStartup(String original, String changed, String field) throws IOException {
+        String yaml = new ClassPathResource("advisor/rules.yaml").getContentAsString(StandardCharsets.UTF_8);
+        assertThatThrownBy(() -> catalogWith(yaml.replace(original, changed))).hasMessageContaining(field);
+    }
+
+    @Test
+    void loadsAdditionalLlmRuleWithTwoMatchingProfilesOnlyOnce() throws IOException {
+        String yaml = new ClassPathResource("advisor/rules.yaml").getContentAsString(StandardCharsets.UTF_8);
+        AdvisorCatalog catalog = catalogWith(yaml + """
+                  - id: NEW
+                    title: Beispiel
+                    profiles: [FACH, RECHT]
+                    engine: llm
+                    instruction: Prüfen
+                """);
+        assertThat(catalog.bjdChecks(Set.of("RRB", "FACH", "RECHT")))
+                .hasSize(11).last().satisfies(check -> {
+                    assertThat(check.rule().id()).isEqualTo("NEW");
+                    assertThat(check.local()).isFalse();
+                });
+    }
+
+    private AdvisorCatalog catalogWith(String yaml) {
+        return new AdvisorCatalog(new PathMatchingResourcePatternResolver() {
+            @Override
+            public Resource getResource(String location) {
+                return location.equals("classpath:advisor/rules.yaml")
+                        ? new ByteArrayResource(yaml.getBytes(StandardCharsets.UTF_8)) : super.getResource(location);
+            }
+        }, new ObjectMapper());
+    }
 
     @Test
     void loadsOrderedDocumentsOnceAndResolvesPdfResources() throws IOException {

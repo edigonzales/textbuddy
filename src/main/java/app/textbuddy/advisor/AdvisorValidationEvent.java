@@ -2,8 +2,9 @@ package app.textbuddy.advisor;
 
 public record AdvisorValidationEvent(
         String documentTitle,
+        String ruleId,
         String ruleTitle,
-        int page,
+        Integer page,
         String message,
         String matchedText,
         String excerpt,

@@ -14,9 +14,9 @@ export interface AdvisorDocument {
 }
 
 export interface AdvisorFinding {
-  documentTitle: string; ruleTitle: string;
-  page: number; message: string; matchedText: string; excerpt: string;
-  replacement: string | null; referenceUrl: string; start: number; end: number;
+  documentTitle: string; ruleId: string; ruleTitle: string;
+  page: number | null; message: string; matchedText: string; excerpt: string;
+  replacement: string | null; referenceUrl: string | null; start: number; end: number;
 }
 
 export type AdvisorSseEvent =
@@ -64,6 +64,10 @@ export async function consumeAdvisorSse(
 
 export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewController): void {
   const panel = root.querySelector<HTMLElement>("[data-advisor-panel]")!;
+  const options = root.querySelector<HTMLElement>("[data-advisor-options]")!;
+  const bjd = root.querySelector<HTMLInputElement>("input[name=advisor-mode][value=bjd]")!;
+  const profiles = root.querySelector<HTMLElement>("[data-advisor-bjd]")!;
+  const demo = root.querySelector<HTMLElement>("[data-advisor-demo]")!;
   const documentsElement = root.querySelector<HTMLElement>("[data-advisor-documents]")!;
   const status = root.querySelector<HTMLElement>("[data-advisor-status]")!;
   const findingsElement = root.querySelector<HTMLElement>("[data-advisor-findings]")!;
@@ -71,11 +75,14 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
   const cancelButton = root.querySelector<HTMLButtonElement>("[data-advisor-cancel]")!;
   const reloadButton = root.querySelector<HTMLButtonElement>("[data-advisor-reload]")!;
   const previewButton = root.querySelector<HTMLButtonElement>("[data-advisor-preview]")!;
-  if (!panel || !documentsElement || !status || !findingsElement || !startButton
+  if (!panel || !options || !bjd || !profiles || !demo || !documentsElement || !status || !findingsElement || !startButton
       || !cancelButton || !reloadButton || !previewButton) return;
 
-  let documents: AdvisorDocument[] | null = null;
-  const selectedDocuments = new Set<string>();
+  function selected(group: HTMLElement): string[] {
+    return Array.from(group.querySelectorAll<HTMLInputElement>("input:checked"), (input) => input.value);
+  }
+
+  let loadingDocuments = false;
   let findings: FindingState[] = [];
   let originalText: string | null = null;
   let activeController: AbortController | null = null;
@@ -87,9 +94,6 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
   }
 
   function setBusy(busy: boolean): void {
-    documentsElement.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
-      input.disabled = busy || (!input.checked && selectedDocuments.size >= 5);
-    });
     startButton.hidden = busy;
     cancelButton.hidden = !busy;
     reloadButton.disabled = busy;
@@ -104,7 +108,11 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
   function syncActions(): void {
     const locked = isApiLocked(root) || root.dataset.workspaceBusy === "true";
     const text = getPlainText(editor);
-    startButton.disabled = locked || selectedDocuments.size === 0 || activeController !== null
+    const docs = selected(documentsElement);
+    options.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
+      input.disabled = activeController !== null || (documentsElement.contains(input) && !input.checked && docs.length >= 5);
+    });
+    startButton.disabled = locked || (!bjd.checked && docs.length === 0) || activeController !== null
       || exceedsTextLimit(root, text) || !text.trim();
     previewButton.hidden = findings.length === 0;
     previewButton.disabled = locked || !findings.some((finding) => finding.selected);
@@ -140,7 +148,6 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
       const excerpt = document.createElement("p");
       const message = document.createElement("p");
       const replacement = document.createElement("p");
-      const source = document.createElement("a");
       const decision = document.createElement("button");
       item.className = "advisor-finding";
       item.dataset.testid = "advisor-finding";
@@ -156,7 +163,8 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
       focus.append(badge, fragment);
       title.textContent = finding.ruleTitle;
       meta.className = "advisor-finding-meta";
-      meta.textContent = `${finding.documentTitle} · ${t("advisor.finding.page", { page: finding.page })}`;
+      const location = finding.page == null ? finding.ruleId : t("advisor.finding.page", { page: finding.page });
+      meta.textContent = `${finding.documentTitle} · ${location}`;
       excerpt.className = "advisor-finding-excerpt";
       excerpt.dataset.testid = "advisor-finding-excerpt";
       excerpt.textContent = finding.excerpt;
@@ -165,10 +173,8 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
       replacement.className = "advisor-finding-replacement";
       replacement.hidden = finding.replacement === null;
       replacement.textContent = finding.replacement === "" ? t("advisor.finding.delete") : finding.replacement;
-      source.href = finding.referenceUrl;
-      source.target = "_blank";
-      source.rel = "noopener";
-      source.textContent = t("advisor.document.open");
+      item.append(focus, title, meta, excerpt, message, replacement);
+      if (finding.referenceUrl) item.append(pdfLink(finding.referenceUrl));
       decision.type = "button";
       decision.className = "advisor-decision";
       decision.dataset.testid = "advisor-decision";
@@ -182,14 +188,22 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
         renderFindings();
         findingsElement.querySelectorAll<HTMLButtonElement>("[data-testid='advisor-decision']")[index]?.focus();
       });
-      item.append(focus, title, meta, excerpt, message, replacement, source, decision);
+      item.append(decision);
       return item;
     }));
     syncActions();
   }
 
-  function renderDocuments(): void {
-    if (!documents) return;
+  function pdfLink(url: string): HTMLAnchorElement {
+    const source = document.createElement("a");
+    source.href = url;
+    source.target = "_blank";
+    source.rel = "noopener";
+    source.textContent = t("advisor.document.open");
+    return source;
+  }
+
+  function renderDocuments(documents: AdvisorDocument[]): void {
     documentsElement.replaceChildren(...documents.map((entry) => {
       const item = document.createElement("article");
       const label = document.createElement("label");
@@ -198,55 +212,44 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
       const title = document.createElement("strong");
       const summary = document.createElement("span");
       const meta = document.createElement("span");
-      const source = document.createElement("a");
       item.className = "advisor-document";
       item.dataset.testid = "advisor-document";
       label.className = "advisor-document-choice";
       checkbox.type = "checkbox";
       checkbox.value = entry.name;
-      checkbox.checked = selectedDocuments.has(entry.name);
       checkbox.dataset.testid = "advisor-document-checkbox";
-      checkbox.disabled = activeController !== null || (!checkbox.checked && selectedDocuments.size >= 5);
       copy.className = "advisor-document-copy";
       title.textContent = entry.title;
       summary.textContent = entry.summary;
       meta.className = "advisor-document-meta";
       meta.textContent = `${entry.source} · ${t("advisor.document.rules", { count: entry.ruleCount })}`;
-      source.href = entry.documentUrl;
-      source.target = "_blank";
-      source.rel = "noopener";
-      source.textContent = t("advisor.document.open");
-      source.addEventListener("click", (event) => event.stopPropagation());
-      checkbox.addEventListener("change", () => {
-        if (checkbox.checked) selectedDocuments.add(entry.name);
-        else selectedDocuments.delete(entry.name);
-        clearFindingState();
-        renderDocuments();
-      });
       copy.append(title, summary, meta);
       label.append(checkbox, copy);
-      item.append(label, source);
+      item.append(label, pdfLink(entry.documentUrl));
       return item;
     }));
     syncActions();
   }
 
   async function loadDocuments(): Promise<void> {
-    if (documents || activeController) return;
+    if (loadingDocuments || documentsElement.childElementCount || activeController || bjd.checked) return;
+    loadingDocuments = true;
     setStatus(t("advisor.loading"));
     reloadButton.hidden = true;
     try {
       const response = await apiFetch("/api/advisor/docs", { headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error(await extractErrorMessage(response, t("advisor.loadError")));
       const payload = (await response.json()) as AdvisorDocument[];
-      documents = Array.isArray(payload) ? payload : [];
-      setStatus("");
-      renderDocuments();
+      if (!Array.isArray(payload)) throw new Error(t("advisor.loadError"));
+      renderDocuments(payload);
+      if (!bjd.checked) setStatus("");
     } catch (error) {
-      documents = null;
+      if (bjd.checked) return;
       documentsElement.replaceChildren();
       reloadButton.hidden = false;
       setStatus(error instanceof Error && error.message.trim() ? error.message : t("advisor.loadError"), true);
+    } finally {
+      loadingDocuments = false;
     }
   }
 
@@ -263,7 +266,9 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
     if (isApiLocked(root)) { setStatus(t("advisor.authRequired"), true); return; }
     if (exceedsTextLimit(root, text)) return;
     if (!text.trim()) { setStatus(t("advisor.emptyText"), true); return; }
-    if (!selectedDocuments.size) { setStatus(t("advisor.selectDocument"), true); return; }
+    const docs = selected(documentsElement);
+    if (!bjd.checked && !docs.length) { setStatus(t("advisor.selectDocument"), true); return; }
+    const selection = bjd.checked ? { profiles: ["RRB", ...selected(profiles)] } : { docs };
     const controller = new AbortController();
     activeController = controller;
     setAdvisorMark(editor, null);
@@ -278,7 +283,7 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
       const response = await apiFetch("/api/advisor/validate", {
         method: "POST",
         headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
-        body: JSON.stringify({ text, docs: [...selectedDocuments] }),
+        body: JSON.stringify({ text, ...selection }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) throw new Error(await extractErrorMessage(response, t("advisor.error")));
@@ -364,6 +369,13 @@ export function mountAdvisor(editor: Editor, root: HTMLElement, review: ReviewCo
     clearFindingState(t("advisor.cancelled"));
   }
 
+  options.addEventListener("change", () => {
+    demo.hidden = bjd.checked;
+    profiles.hidden = !bjd.checked;
+    clearFindingState();
+    if (bjd.checked) reloadButton.hidden = true;
+    else void loadDocuments();
+  });
   startButton.addEventListener("click", () => void validate());
   cancelButton.addEventListener("click", cancel);
   reloadButton.addEventListener("click", () => void loadDocuments());

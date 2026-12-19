@@ -307,14 +307,29 @@
 
                     <section class="advisor-panel" data-advisor-panel data-testid="advisor-panel" role="region" aria-labelledby="advisor-panel-title" hidden>
                         <div class="correction-rail-head">
-                            <div>
-                                <h3 id="advisor-panel-title">${page.t("advisor.title")}</h3>
-                                <p class="advisor-demo-label">${page.t("advisor.demoLabel")}</p>
-                            </div>
+                            <h3 id="advisor-panel-title">${page.t("advisor.title")}</h3>
                             <button type="button" class="correction-rail-close" data-validation-rail-close aria-label="${page.t("advisor.close")}" title="${page.t("advisor.close")}">×</button>
                         </div>
-                        <p class="advisor-intro">${page.t("advisor.intro")}</p>
-                        <div class="advisor-documents" data-advisor-documents data-testid="advisor-documents" role="group" aria-label="${page.t("advisor.documents.label")}"></div>
+                        <div class="advisor-options" data-advisor-options>
+                            <label class="advisor-document-choice"><input type="radio" name="advisor-mode" value="demo" checked>${page.t("advisor.demoLabel")}</label>
+                            <label class="advisor-document-choice"><input type="radio" name="advisor-mode" value="bjd">BJD – ${page.advisorProfiles().get("RRB")} (${page.t("advisor.draft")})</label>
+                            <div data-advisor-demo>
+                                <p class="advisor-intro">${page.t("advisor.intro")}</p>
+                                <div class="advisor-documents" data-advisor-documents data-testid="advisor-documents" role="group" aria-label="${page.t("advisor.documents.label")}"></div>
+                            </div>
+                            <div class="advisor-options" data-advisor-bjd hidden>
+                                <p class="advisor-intro">${page.t("advisor.bjdIntro")}</p>
+                                @for (String id : java.util.List.of("FACH", "RECHT"))
+                                    <label class="advisor-document-choice"><input type="checkbox" value="${id}">${page.advisorProfiles().get(id)}</label>
+                                @endfor
+                                <details>
+                                    <summary>${page.t("advisor.guides")}</summary>
+                                    <a href="/api/advisor/doc/Genderleitfaden" target="_blank" rel="noopener">Leitfaden für gendergerechte Sprache (PDF)</a>
+                                    <br>
+                                    <a href="/api/advisor/doc/Richtl-Gesetzestechn-A5-Stand-Januar_2019" target="_blank" rel="noopener">Richtlinien zur Gesetzestechnik (PDF, 2019)</a>
+                                </details>
+                            </div>
+                        </div>
                         <div class="advisor-actions">
                             <button type="button" class="advisor-button" data-advisor-reload data-testid="advisor-reload" hidden>${page.t("advisor.reload")}</button>
                             <button type="button" class="advisor-button advisor-button-primary" data-advisor-start data-testid="advisor-start" disabled>${page.t("advisor.start")}</button>

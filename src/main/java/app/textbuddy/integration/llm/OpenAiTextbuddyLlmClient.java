@@ -40,7 +40,8 @@ public final class OpenAiTextbuddyLlmClient implements TextbuddyLlmClient {
                 throw new LlmProviderException("LLM-Provider lieferte keine gültigen Advisor-Befunde.");
             }
             matches.add(new AdvisorRuleMatch(
-                    requiredText(node, "documentName"),
+                    ruleChecks.getFirst().bjd() && node.path("documentName").isNull()
+                            ? null : requiredText(node, "documentName"),
                     requiredText(node, "ruleId"),
                     requiredText(node, "matchedText"),
                     requiredText(node, "excerpt"),

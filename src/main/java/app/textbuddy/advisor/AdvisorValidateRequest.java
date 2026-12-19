@@ -4,6 +4,7 @@ import java.util.List;
 
 public record AdvisorValidateRequest(
         String text,
-        List<String> docs
+        List<String> docs,
+        List<String> profiles
 ) {
 }

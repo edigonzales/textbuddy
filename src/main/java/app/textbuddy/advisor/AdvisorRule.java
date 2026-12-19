@@ -5,7 +5,7 @@ import java.util.List;
 public record AdvisorRule(
         String id,
         String title,
-        int page,
+        Integer page,
         String instructions,
         String message,
         String suggestion,

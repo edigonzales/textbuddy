@@ -5,6 +5,9 @@ import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.UriUtils;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -15,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -27,12 +31,82 @@ public final class AdvisorCatalog {
             .comparingInt(AdvisorDocument::order)
             .thenComparing(AdvisorDocument::title);
 
+    private static final Set<String> PROFILES = Set.of("RRB", "FACH", "RECHT");
+    private static final Set<String> LOCAL_RULES = Set.of("ABK-01-a", "ZAHL-07-a");
+    private static final Set<String> GUIDES = Set.of("Genderleitfaden", "Richtl-Gesetzestechn-A5-Stand-Januar_2019");
+
     private final ResourcePatternResolver resources;
+    private final BjdCatalog bjd;
     private final List<AdvisorDocument> documents;
 
     public AdvisorCatalog(ResourcePatternResolver resources, ObjectMapper objectMapper) {
         this.resources = resources;
         this.documents = loadDocuments(objectMapper);
+        this.bjd = loadBjd(objectMapper);
+    }
+
+    public Map<String, String> profiles() {
+        return bjd.profiles();
+    }
+
+    List<AdvisorRuleCheck> bjdChecks(Set<String> profiles) {
+        return bjd.rules().stream()
+                .filter(rule -> rule.profiles().stream().anyMatch(profiles::contains))
+                .map(rule -> new AdvisorRuleCheck(null, "BJD Style Guide (Entwurf)",
+                        new AdvisorRule(rule.id(), rule.title(), null, rule.instruction(), null, null, List.of()),
+                        rule.engine().equals("deterministic")))
+                .sorted(Comparator.comparing(AdvisorRuleCheck::local).reversed())
+                .toList();
+    }
+
+    private BjdCatalog loadBjd(ObjectMapper mapper) {
+        Resource resource = resources.getResource("classpath:advisor/rules.yaml");
+        LoaderOptions options = new LoaderOptions();
+        options.setAllowDuplicateKeys(false);
+        BjdCatalog catalog;
+        try (InputStream input = resource.getInputStream()) {
+            Object data = new Yaml(new SafeConstructor(options)).load(input);
+            catalog = mapper.convertValue(data, BjdCatalog.class);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("advisor/rules.yaml konnte nicht gelesen werden.", exception);
+        }
+        if (catalog == null || catalog.profiles() == null || !catalog.profiles().keySet().equals(PROFILES)) {
+            throw new IllegalStateException("BJD profiles benötigt RRB, FACH und RECHT.");
+        }
+        catalog.profiles().forEach((id, title) -> requireText(title, "profiles." + id, resource));
+        if (catalog.rules() == null || catalog.rules().isEmpty()) {
+            throw new IllegalStateException("BJD rules fehlt.");
+        }
+        Set<String> ids = new HashSet<>();
+        for (BjdRule rule : catalog.rules()) {
+            String id = requireText(rule == null ? null : rule.id(), "rules.id", resource);
+            if (!id.equals(rule.id()) || !ids.add(id)) {
+                throw new IllegalStateException("Ungültige oder doppelte BJD-Regel-ID: " + id);
+            }
+            requireText(rule.title(), id + ".title", resource);
+            requireText(rule.instruction(), id + ".instruction", resource);
+            if (rule.profiles() == null || rule.profiles().isEmpty()
+                    || !catalog.profiles().keySet().containsAll(rule.profiles())) {
+                throw new IllegalStateException("Ungültige profiles für " + id);
+            }
+            if (LOCAL_RULES.contains(id) && !rule.profiles().equals(List.of("RRB"))) {
+                throw new IllegalStateException("BJD-Regel " + id + " benötigt profiles [RRB].");
+            }
+            String engine = LOCAL_RULES.contains(id) ? "deterministic" : "llm";
+            if (!engine.equals(rule.engine())) {
+                throw new IllegalStateException("BJD-Regel " + id + " benötigt engine " + engine);
+            }
+        }
+        for (String id : LOCAL_RULES) {
+            if (!ids.contains(id)) throw new IllegalStateException("BJD-Regel fehlt: " + id);
+        }
+        return catalog;
+    }
+
+    private record BjdCatalog(Map<String, String> profiles, List<BjdRule> rules) {
+    }
+
+    private record BjdRule(String id, String title, List<String> profiles, String engine, String instruction) {
     }
 
     public List<AdvisorDocument> documents() {
@@ -58,10 +132,9 @@ public final class AdvisorCatalog {
     }
 
     public Optional<AdvisorDocumentFile> findDocument(String name) {
-        return find(name).map(document -> new AdvisorDocumentFile(
-                document.name() + ".pdf",
-                resolveDocumentResource(document.name())
-        ));
+        String id = name == null ? "" : name.trim();
+        if (!GUIDES.contains(id) && find(id).isEmpty()) return Optional.empty();
+        return Optional.of(new AdvisorDocumentFile(id + ".pdf", resolveDocumentResource(id)));
     }
 
     private List<AdvisorDocument> loadDocuments(ObjectMapper objectMapper) {
@@ -117,7 +190,7 @@ public final class AdvisorCatalog {
         Set<String> ids = new HashSet<>();
 
         for (AdvisorRule rule : rules) {
-            if (rule == null || rule.page() <= 0) {
+            if (rule == null || rule.page() == null || rule.page() <= 0) {
                 throw new IllegalStateException("Ungültige Advisor-Regel in " + resource.getDescription());
             }
 

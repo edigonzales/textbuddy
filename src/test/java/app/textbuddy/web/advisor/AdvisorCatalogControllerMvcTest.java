@@ -1,6 +1,8 @@
 package app.textbuddy.web.advisor;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -38,17 +40,17 @@ class AdvisorCatalogControllerMvcTest {
                 .andExpect(jsonPath("$[3].name").value("schreibweisungen"));
     }
 
-    @Test
-    void getAdvisorDocumentReturnsPdfInline() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"schreibweisungen", "Genderleitfaden", "Richtl-Gesetzestechn-A5-Stand-Januar_2019"})
+    void getAdvisorDocumentReturnsPdfInline(String name) throws Exception {
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
 
-        mockMvc.perform(get("/api/advisor/doc/schreibweisungen"))
+        mockMvc.perform(get("/api/advisor/doc/{name}", name))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("inline")))
-                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("schreibweisungen.pdf")))
-                .andExpect(content().bytes(org.springframework.util.StreamUtils.copyToByteArray(
-                        webApplicationContext.getResource("classpath:advisor/docs/schreibweisungen.pdf").getInputStream()
-                )));
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString(name + ".pdf")))
+                .andExpect(content().bytes(webApplicationContext.getResource(
+                        "classpath:advisor/docs/" + name + ".pdf").getContentAsByteArray()));
     }
 }

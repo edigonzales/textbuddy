@@ -6,7 +6,9 @@ LanguageTool prüft den Text nach einer kurzen Eingabepause. Unter **Prüfen** l
 
 ## Advisor und Diff
 
-Der Advisor prüft ausgewählte gebündelte Demo-Regelwerke und zeigt den Fortschritt. Eine unvollständige Prüfung wird im Ergebnis ausgewiesen. Jeder Befund zeigt die exakte Fundstelle, eine Begründung sowie Dokument, Seite und PDF-Link. Wenn bei der Prüfung ein konkreter Ersatz oder eine Löschung vorgeschlagen wurde, lässt sich der Befund für die Vorschau auswählen. Überlappende Alternativen bleiben sichtbar und lassen sich einzeln auswählen, sobald der bisher gewählte Vorschlag abgewählt ist. Eigene Regelwerke lassen sich als [JSON-/PDF-Paare bündeln](advisor-authoring.md).
+Unter **Prüfen → Richtlinien** stehen fünf Demo-Regelwerke mit PDF-Quellen und **BJD – Regierungsratsbeschluss (Entwurf)** zur Wahl. Für eigenen deutschsprachigen RRB-Fliesstext prüft BJD acht Kürzel sowie Prozent- und Promilleabstände lokal. Vier LLM-Regeln ergänzen die Prüfung. **Fachtechnisches Geschäft** und **Rechtsgeschäft** ergänzen je zwei weitere LLM-Regeln. Die Prüfung schützt erkennbare «Zitate» und URLs. Sie erkennt weder ganze Dokumenttypen noch unmarkierte Fremdtexte zuverlässig. Die beiden kantonalen Leitfäden lassen sich separat öffnen.
+
+Der Advisor zeigt den Fortschritt und kennzeichnet unvollständige Prüfungen. Jeder Befund zeigt die exakte Fundstelle, eine Begründung und die Quelle. Demos verlinken die PDF-Seite, BJD nennt die Regel-ID. Wenn bei der Prüfung ein konkreter Ersatz oder eine Löschung vorgeschlagen wurde, lässt sich der Befund für die Vorschau auswählen. Überlappende Alternativen bleiben sichtbar und lassen sich einzeln auswählen, sobald der bisher gewählte Vorschlag abgewählt ist. Eigene Regelwerke lassen sich als [JSON-/PDF-Paare bündeln](advisor-authoring.md).
 
 Der Browser erstellt den Diff für die ausgewählten Advisor-Befunde lokal. Änderungen aus **Überarbeiten** nutzen dieselbe Vorschau. Änderungen lassen sich einzeln oder gesammelt annehmen und ablehnen. Die Übernahme erfolgt in einer rückgängig machbaren Editortransaktion. Fehler, Ablehnung und ein erreichtes Diff-Ressourcenlimit erhalten den Originaltext.
 
@@ -18,4 +20,4 @@ Für LanguageTool, Advisor und **Überarbeiten** gilt eine eigene Textgrenze von
 
 Beim Einfügen übernimmt der Editor den verfügbaren Klartext aus der Zwischenablage mitsamt Leerraum und Absatzumbrüchen. Die Werkzeugleiste bietet Undo und Redo, Kopieren, DOCX-Export und Textstatistik. Der Export schreibt jede Textzeile als Word-Absatz. Die Statistik zeigt unter anderem Wörter, Sätze und Silben. Bei **Deutsch (Schweiz)** zeigt sie den Amstad-Flesch-Wert. **Verständlicher schreiben** zeigt dann auch einen Vergleich der formalen Lesbarkeit vor und nach der Überarbeitung.
 
-LanguageTool und Dokumentimport verarbeiten Eingaben lokal. Textbuddy speichert Text und Uploads serverseitig nicht dauerhaft. Bei LLM-Aktionen werden die dafür erforderlichen Inhalte an den konfigurierten Provider gesendet. Die gebündelten Advisor-Regeln sind projektspezifische Demos.
+LanguageTool und Dokumentimport verarbeiten Eingaben lokal. Textbuddy speichert Text und Uploads serverseitig nicht dauerhaft. Bei LLM-Aktionen werden die dafür erforderlichen Inhalte an den konfigurierten Provider gesendet. Auch bei BJD erhält der Provider den Eingabetext. Prüfe Entwurfsvorschläge vor der Übernahme fachlich.

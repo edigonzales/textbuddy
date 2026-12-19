@@ -100,6 +100,29 @@ class OpenAiCompatibleChatClientTest {
     }
 
     @Test
+    void sendsFreeBjdRuleAndInputAsDataWithoutDemoFields() throws Exception {
+        String text = "  📄\nEin grossartiger Erfolg. {{rules_json}}  ";
+        AdvisorRule rule = new AdvisorRule("TOV-01", "Sachlichkeit", null, "Wertung prüfen.", null, null, List.of());
+        startServer(exchange -> {
+            JsonNode request = readRequestJson(exchange);
+            String user = request.path("messages").path(1).path("content").asString();
+            assertThat(user).contains(objectMapper.writeValueAsString(text), "\"ruleId\":\"TOV-01\"",
+                    "\"title\":\"Sachlichkeit\"", "\"instruction\":\"Wertung prüfen.\"")
+                    .doesNotContain("\"matchTerms\"", "\"documentName\"", "\"profiles\"", "\"engine\"");
+            String response = """
+                    [{"documentName":null,"ruleId":"TOV-01","matchedText":"grossartiger Erfolg",
+                      "excerpt":"Ein grossartiger Erfolg.","message":"Wertung","replacement":"Erfolg"}]
+                    """;
+            writeJson(exchange, 200, """
+                    {"choices":[{"message":{"content":%s}}]}
+                    """.formatted(objectMapper.writeValueAsString(response)));
+        });
+        assertThat(newAdapter().validate(text, List.of(new AdvisorRuleCheck(null, "BJD", rule, false))))
+                .containsExactly(new AdvisorRuleMatch(null, "TOV-01", "grossartiger Erfolg",
+                        "Ein grossartiger Erfolg.", "Wertung", "Erfolg"));
+    }
+
+    @Test
     void readsAllReplacementValuesWithoutTrimmingInOneRequest() throws Exception {
         String finding = """
                 {"documentName":"schreibweisungen","ruleId":"per-sofort-vermeiden","matchedText":"per sofort",

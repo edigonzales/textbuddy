@@ -50,17 +50,20 @@ public final class LlmPrompts {
         return new PromptMessages(
                 promptCatalog.get("shells/structured/advisor-json.system.txt"),
                 promptCatalog.render("source/structured/advisor.user.txt", Map.of(
-                        "text", text,
-                        "rules_json", objectMapper.writeValueAsString(rules.stream().map(check -> Map.of(
-                                "documentName", check.document().name(),
-                                "ruleId", check.rule().id(),
-                                "instructions", check.rule().instructions(),
-                                "message", check.rule().message(),
-                                "suggestion", check.rule().suggestion(),
-                                "matchTerms", check.rule().matchTerms()
-                        )).toList())
+                        "text", objectMapper.writeValueAsString(text),
+                        "rules_json", objectMapper.writeValueAsString(rules.stream().map(this::promptRule).toList())
                 ))
         );
+    }
+
+    private Map<String, ?> promptRule(AdvisorRuleCheck check) {
+        var rule = check.rule();
+        if (check.bjd()) {
+            return Map.of("ruleId", rule.id(), "title", rule.title(), "instruction", rule.instructions());
+        }
+        return Map.of("documentName", check.documentName(), "ruleId", rule.id(),
+                "instructions", rule.instructions(), "message", rule.message(),
+                "suggestion", rule.suggestion(), "matchTerms", rule.matchTerms());
     }
 
     private String withLanguage(String instructions, String language) {

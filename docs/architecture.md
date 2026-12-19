@@ -27,12 +27,12 @@ Der Browser und der [Euro-Office-Prototyp](../prototypes/rrb/euro-office/README.
 | --- | --- | --- |
 | `POST /api/text-correction` | JSON | Rechtschreib- und Stilhinweise |
 | `POST /api/quick-actions/plain-language`, `POST /api/quick-actions/summarize` | JSON | Volltext-Überarbeitung oder Zusammenfassung |
-| `GET /api/advisor/docs` | JSON | Statischer Advisor-Katalog |
+| `GET /api/advisor/docs` | JSON | Katalog der Demo-Dokumente |
 | `GET /api/advisor/doc/{name}` | PDF | Referenzdokument für einen neuen Browser-Tab |
 | `POST /api/advisor/validate` | SSE | Regelprüfung mit Befunden, Batchfortschritt und Abschlussereignis |
 | `POST /api/convert/doc` | Multipart/JSON | Extrahierten Dokumenttext als `{"text": "..."}` liefern |
 
-Die Advisor-Prüfung verarbeitet Regeln in Dreierbatches. Das SSE-Abschlussereignis `complete` enthält `incomplete: true`, wenn eine Regel- oder Befundgrenze Ergebnisse begrenzt oder Befunde ungültig, mehrdeutig oder widersprüchlich sind. Eine ungültige Provider-Antwort führt zu einem Fehler. Ein Stream ohne gültiges Abschlussereignis gilt als fehlgeschlagen.
+Für die Demos sendet der Browser `text` und `docs`, für BJD etwa `{"text":"Der Anteil beträgt 25%.","profiles":["RRB","FACH"]}`. JTE rendert die Profilnamen aus dem lokalen Katalog. Der Advisor verarbeitet lokale BJD-Regeln direkt und LLM-Regeln in Dreierbatches. Beide zählen für Fortschritt und Grenzen. Das SSE-Abschlussereignis `complete` enthält `incomplete: true`, wenn eine Regel- oder Befundgrenze Ergebnisse begrenzt oder Befunde ungültig, mehrdeutig oder widersprüchlich sind. Eine ungültige Provider-Antwort führt zu einem Fehler. Ein Stream ohne gültiges Abschlussereignis gilt als fehlgeschlagen.
 
 LanguageTool und Advisor liefern halb offene UTF-16-Bereiche im unveränderten Request-Text. Der Advisor verifiziert die vom Provider kopierten Fundstellen anhand des exakten Kontexts und ergänzt die Quellen aus dem lokalen Katalog. Mit jedem Befund liefert der Server den konkreten Ersatztext, einen leeren String für eine Löschung oder `null` für einen Befund ohne ausführbare Änderung. Der Browser prüft die ausgewählten Bereiche und ihre Originalausschnitte und erstellt daraus lokal die gemeinsame Vorschau. Beim Öffnen und Übernehmen prüft er den ursprünglichen Textstand. Die angenommenen Änderungen bilden eine Undo-Transaktion.
 
@@ -41,7 +41,7 @@ Der Dokumentservice prüft den Upload und ruft `KreuzbergDocumentExtractor` dire
 ## Zustand und Daten
 
 - Advisor-Metadaten und PDFs werden beim Start einmal aus dem Klassenpfad geladen. Alle angemeldeten Benutzer sehen denselben Katalog.
-- Die mitgelieferten Advisor-Dokumente sind projektinterne Demo-Regelwerke. Eigene Regelwerke werden als geprüftes JSON-/PDF-Paar in das Artefakt gebaut; Runtime-Uploads und Persistenz existieren nicht.
+- Der Katalog umfasst fünf Demo-Regelwerke und den BJD-Entwurf aus einer YAML-Datei. Die zwei kantonalen Leitfäden sind separate PDF-Ressourcen. Alle Regelwerke sind im Artefakt enthalten.
 - Das persönliche Wörterbuch liegt ausschliesslich in `localStorage` des Browsers. Es gibt keine Synchronisierung oder Serversicherung.
 - Bearbeitete Texte und hochgeladene Dokumente werden nicht dauerhaft gespeichert.
 - Provider- und Netzwerkadapter führen keine automatischen Wiederholungen aus. Einzige Ausnahme ist der lokale OCR-Adapter: Scheitert eine explizit gewählte Nicht-Standardsprache an einem OCR-Fehler, versucht er die Erkennung einmal mit der Standardsprache.

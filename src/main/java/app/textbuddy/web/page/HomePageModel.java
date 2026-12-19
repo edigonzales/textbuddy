@@ -7,6 +7,7 @@ public record HomePageModel(
         String title,
         HomeAuthModel auth,
         int maxTextLength,
+        Map<String, String> advisorProfiles,
         List<String> documentImportFormats,
         String documentImportAccept,
         String uiLocaleLanguage,

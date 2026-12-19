@@ -1,5 +1,6 @@
 package app.textbuddy.web.page;
 
+import app.textbuddy.advisor.AdvisorCatalog;
 import app.textbuddy.config.TextbuddyProperties;
 import app.textbuddy.document.DocumentImportFormatCatalog;
 import app.textbuddy.web.i18n.UiMessageCatalog;
@@ -19,6 +20,7 @@ import java.util.Map;
 public class HomeController {
 
     private final DocumentImportFormatCatalog documentImportFormatCatalog;
+    private final AdvisorCatalog advisorCatalog;
     private final HomeAuthSupport homeAuthSupport;
     private final UiMessageCatalog uiMessageCatalog;
     private final ObjectMapper objectMapper;
@@ -26,12 +28,14 @@ public class HomeController {
 
     public HomeController(
             DocumentImportFormatCatalog documentImportFormatCatalog,
+            AdvisorCatalog advisorCatalog,
             HomeAuthSupport homeAuthSupport,
             UiMessageCatalog uiMessageCatalog,
             ObjectMapper objectMapper,
             TextbuddyProperties properties
     ) {
         this.documentImportFormatCatalog = documentImportFormatCatalog;
+        this.advisorCatalog = advisorCatalog;
         this.homeAuthSupport = homeAuthSupport;
         this.uiMessageCatalog = uiMessageCatalog;
         this.objectMapper = objectMapper;
@@ -55,6 +59,7 @@ public class HomeController {
                 messages.getOrDefault("home.meta.title", "Textbuddy Workspace"),
                 auth,
                 maxTextLength,
+                advisorCatalog.profiles(),
                 documentImportFormatCatalog.labels(),
                 documentImportFormatCatalog.acceptAttribute(),
                 uiLocale.getLanguage(),

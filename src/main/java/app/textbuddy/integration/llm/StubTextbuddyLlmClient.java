@@ -33,6 +33,10 @@ public final class StubTextbuddyLlmClient implements TextbuddyLlmClient {
     public List<AdvisorRuleMatch> validate(String text, List<AdvisorRuleCheck> ruleChecks) {
         List<AdvisorRuleMatch> matches = new ArrayList<>();
         for (AdvisorRuleCheck check : ruleChecks) {
+            if (check.bjd() && check.rule().id().equals("TOV-01") && text.contains("grossartiger Erfolg")) {
+                matches.add(new AdvisorRuleMatch(null, check.rule().id(), "grossartiger Erfolg",
+                        "grossartiger Erfolg", "Wertung prüfen.", "Erfolg"));
+            }
             for (String term : check.rule().matchTerms()) {
                 String replacement = DEMO_REPLACEMENTS.get(term.toLowerCase(Locale.ROOT));
                 if (replacement == null) continue;
@@ -47,7 +51,7 @@ public final class StubTextbuddyLlmClient implements TextbuddyLlmClient {
                             : text.substring(previous + 1, next < 0 ? text.length() : next);
                     boolean unique = text.indexOf(excerpt) == text.lastIndexOf(excerpt);
                     if (finding == null || unique) {
-                        finding = new AdvisorRuleMatch(check.document().name(), check.rule().id(), matchedText,
+                        finding = new AdvisorRuleMatch(check.documentName(), check.rule().id(), matchedText,
                                 excerpt, check.rule().message(), replacement);
                     }
                     if (unique) break;

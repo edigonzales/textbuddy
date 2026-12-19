@@ -1,0 +1,92 @@
+# Textbuddy P1 · BJD Style Guide (Entwurf), Register 0.3.0
+# Eigener RRB-Fliesstext. FACH und RECHT ergänzen RRB.
+# Eine Übereinstimmung genügt. Die IDs verweisen auf das Register.
+profiles:
+  RRB: Regierungsratsbeschluss
+  FACH: Fachtechnisches Geschäft
+  RECHT: Rechtsgeschäft
+
+rules:
+
+  - id: ABK-01-a
+    title: Mehrwortabkürzungen
+    profiles: [RRB]
+    engine: deterministic
+    instruction: >-
+      Schreibweise bekannter Mehrwortabkürzungen normalisieren; ein Zwischenraum
+      nach jedem Binnenpunkt. Keine fachlichen Kürzel global ersetzen.
+
+  - id: ZAHL-07-a
+    title: Prozent- und Promilleabstand
+    profiles: [RRB]
+    engine: deterministic
+    instruction: >-
+      Zahl und Prozent-/Promillezeichen mit Leerzeichen trennen, nur redigierbare
+      eindeutig numerische Stelle.
+
+  - id: TOV-01
+    title: Institutionelle Sachlichkeit
+    profiles: [RRB]
+    engine: llm
+    instruction: >-
+      Melde wertende, werbliche, polemische oder unnötig persönliche Sprache,
+      soweit nicht begründet oder attribuiert. Bewahre rechtlich und fachlich
+      erforderliche Präzision.
+
+  - id: TOV-02
+    title: Institutionelle Perspektive
+    profiles: [RRB]
+    engine: llm
+    instruction: >-
+      Prüfe unbestimmte Ich-/Wir-Perspektive und direkte Anrede im Beschluss.
+      Antwortschreiben und Zitate ausnehmen; Sprecher und handelnde Stelle nicht
+      erfinden.
+
+  - id: TOV-04
+    title: Aktiv und Passiv
+    profiles: [RRB]
+    engine: llm
+    instruction: >-
+      Bevorzuge benannte Akteure bei Zuständigkeit; Passiv bei Ergebnis oder
+      Rechtsakt zulassen. Keine Verpflichtung einer nicht belegten Person zuordnen.
+
+  - id: TOV-05
+    title: Modalität und Einschränkung
+    profiles: [RRB]
+    engine: llm
+    instruction: >-
+      Prüfe klare Zuordnung von muss, kann, soll, soweit, sofern und Vorbehalten;
+      niemals Rechtswirkung durch Stilkorrektur ändern.
+
+  - id: FACH-02-a
+    title: Bezugsgrössen und Unsicherheit
+    profiles: [FACH]
+    engine: llm
+    instruction: >-
+      Prüfe konsistente Fachtermini, Dokumentstand, Messmethoden, Bezug, Bezugsjahr
+      und Unsicherheit soweit relevant. Keine Werte schätzen.
+
+  - id: FACH-04
+    title: Vollzug
+    profiles: [FACH]
+    engine: llm
+    instruction: >-
+      Prüfe eindeutige Stelle, Aufgabe, Gegenstand und Bedingungen;
+      Geodaten-/Plannachführung und Versand nur wenn vorgesehen.
+
+  - id: RECHT-02
+    title: Juristische Ausdrucksweise
+    profiles: [RECHT]
+    engine: llm
+    instruction: >-
+      Erhalte präzise juristische Konnektoren; melde entbehrlichen Nominalstil und
+      Übermass an Verknüpfungen, ohne Rechtsbezug zu verändern.
+
+  - id: RECHT-03
+    title: Entscheidungsverb
+    profiles: [RECHT]
+    engine: llm
+    instruction: >-
+      Melde unklare oder inkonsistente Abweisung, Nichteintreten, Gutheissung,
+      Abschreibung oder Aufhebung; niemals gegeneinander ersetzen. Rollen und
+      Originalzitate schützen.

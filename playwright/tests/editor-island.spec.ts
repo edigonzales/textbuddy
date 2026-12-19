@@ -532,6 +532,68 @@ test("advisor uses the bundled catalog and reviews changes without another backe
   ]);
 });
 
+test("switching advisor modes shares a pending demo catalog request", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  let requests = 0;
+  await page.route("**/api/advisor/docs", async (route) => {
+    requests++;
+    await pending;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByTestId("workspace-mode-validate").click();
+  await page.getByTestId("advisor-toggle").click();
+  await expect.poll(() => requests).toBe(1);
+  await page.getByRole("radio", { name: /BJD/ }).check();
+  await page.getByRole("radio", { name: /Demo-Regelwerke/ }).check();
+  release();
+  await expect(page.getByTestId("advisor-document")).toHaveCount(5);
+  expect(requests).toBe(1);
+});
+
+test("BJD combines local and stub findings in a single reversible preview", async ({ page }) => {
+  await stubCorrection(page);
+  await page.goto("/");
+  const original = "📄 Ein grossartiger Erfolg.\nDer Anteil beträgt z.B. 25%.";
+  await pasteOverDocument(page, original);
+  const mirror = page.getByTestId("editor-mirror");
+  await expect(mirror).toHaveValue(original);
+  await page.getByTestId("workspace-mode-validate").click();
+  await page.getByTestId("advisor-toggle").click();
+  await page.getByTestId("advisor-document-checkbox").first().check();
+  await page.getByRole("radio", { name: "BJD – Regierungsratsbeschluss (Entwurf)" }).check();
+  await expect(page.getByTestId("advisor-documents")).toBeHidden();
+  await page.getByRole("checkbox", { name: "Fachtechnisches Geschäft" }).check();
+  await page.getByRole("checkbox", { name: "Rechtsgeschäft" }).check();
+  const request = page.waitForRequest("**/api/advisor/validate");
+  await page.getByTestId("advisor-start").click();
+  expect((await request).postDataJSON()).toEqual({ text: original, profiles: ["RRB", "FACH", "RECHT"] });
+  await expect(page.getByTestId("advisor-status")).toHaveText("Prüfung abgeschlossen: 3 Befund(e).");
+  const findings = page.getByTestId("advisor-finding");
+  await expect(findings).toContainText(["ABK-01-a", "ZAHL-07-a", "TOV-01"]);
+  await expect(findings.getByRole("link")).toHaveCount(0);
+  await findings.nth(1).getByTestId("advisor-finding-focus").click();
+  await expect(page.getByTestId("advisor-mark")).toHaveText("%");
+  const decision = findings.last().getByTestId("advisor-decision");
+  await decision.click();
+  await page.getByTestId("advisor-preview").click();
+  await expect(page.locator("[data-review-inline] .diff-added")).toHaveText(["z.·B.", "·%"]);
+  await page.getByRole("button", { name: "Alle ablehnen" }).click();
+  await expect(mirror).toHaveValue(original);
+  await decision.click();
+  await page.getByTestId("advisor-preview").click();
+  await page.getByRole("button", { name: "Alle annehmen" }).click();
+  await expect(mirror).toHaveValue("📄 Ein Erfolg.\nDer Anteil beträgt z. B. 25 %.");
+  await page.getByTestId("editor-undo").click();
+  await expect(mirror).toHaveValue(original);
+  await page.getByTestId("advisor-start").click();
+  await expect(findings).toHaveCount(3);
+  await enterText(page, "Neuer Text.");
+  await expect(page.getByTestId("advisor-preview")).toBeHidden();
+  await expect(mirror).toHaveValue("Neuer Text.");
+});
+
 test("advisor switches overlapping alternatives and applies only accepted UTF-16 ranges", async ({ page }) => {
   await stubCorrection(page);
   const original = "📄 A per sofort und hier.\nAbsatz: x  y. Ende.";

@@ -1,15 +1,33 @@
 # Eigene Advisor-Regelwerke erstellen
 
-Textbuddy lädt Advisor-Regelwerke beim Start aus dem Anwendungsartefakt. Ein Regelwerk besteht aus genau zwei gleich benannten Dateien:
+Textbuddy lädt die Regelwerke beim Start aus dem Anwendungsartefakt. Baue die Anwendung nach Änderungen neu und starte sie erneut.
+
+## BJD Style Guide (Entwurf)
+
+Der Katalog liest `src/main/resources/advisor/rules.yaml`. RRB ist immer aktiv. FACH und RECHT sind unabhängig wählbar. Ergänze für eine weitere LLM-Regel einen Eintrag unter `rules` mit einer eindeutigen ID. So könnte er aussehen.
+
+```yaml
+  - id: BEISPIEL-01
+    title: Verständliche Fachbegriffe
+    profiles: [FACH, RECHT]
+    engine: llm
+    instruction: Melde unklare Fachbegriffe. Bei Unsicherheit nur einen Hinweis geben.
+```
+
+Ein gemeinsames Profil genügt. Jede passende Regel läuft einmal, zuerst die lokalen Regeln und danach die LLM-Regeln, jeweils in Dateireihenfolge. Nur `ABK-01-a` und `ZAHL-07-a` verwenden `deterministic`. Ihr Java-Code prüft das Original, die Instruktion erläutert den Befund. Für freie LLM-Fundstellen gelten die unten beschriebenen Anforderungen an `matchedText` und `excerpt` ohne Wortliste.
+
+Die beiden kantonalen PDFs in `advisor/docs` dienen zum Nachlesen. Der [Genderleitfaden](https://so.ch/fileadmin/internet/staatskanzlei/stk-komm/Dokumente/Genderleitfaden.pdf) und die Richtlinien zur Gesetzestechnik (Stand Januar 2019) werden weder als Regeln ausgeführt noch an das LLM übermittelt.
+
+## Demo-Dokumente
+
+Ein Demo-Regelwerk besteht aus genau zwei gleich benannten Dateien.
 
 ```text
 src/main/resources/advisor/meta/meine-richtlinie.json
 src/main/resources/advisor/docs/meine-richtlinie.pdf
 ```
 
-Nach einer Änderung sind ein neuer Build und Neustart erforderlich. Es gibt bewusst kein Runtime-Verzeichnis, keinen Upload, keinen Regel-Editor, keine Rollensteuerung und keine Datenbank.
-
-## Metadatenformat
+### Metadatenformat
 
 ```json
 {
@@ -48,7 +66,7 @@ Vor einer Freigabe sollten Fachverantwortliche:
 4. Das Regelwerk mit realistischen Texten im Provider-Modus evaluieren; Stub-Treffer sind keine fachliche Abnahme.
 5. Titel, Kurzbeschreibung und Quelle eindeutig als verbindlich, empfehlend oder Demo kennzeichnen.
 
-Die fünf mitgelieferten Regelwerke sind projektinterne Demos mit je zwei Regeln. Sie illustrieren den technischen Ablauf, sind aber weder vollständig noch amtlich verbindlich.
+Die fünf mitgelieferten Demo-Dokumente enthalten je zwei Regeln. Sie illustrieren den technischen Ablauf, sind aber weder vollständig noch amtlich verbindlich.
 
 ## Technische Prüfung
 

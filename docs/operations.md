@@ -56,7 +56,7 @@ Auf macOS (Apple Silicon) wurde die mit Kreuzberg gelieferte Laufzeit mit den vi
 
 Textbuddy begrenzt den gesamten HTTP-Antwortkörper des LLM-Providers auf 2 MiB. Bei Überschreitung bricht die Verarbeitung ab und der Originaltext bleibt erhalten. Nur lokale OCR wiederholt bei einem sprachbezogenen OCR-Fehler einmal mit der Standardsprache.
 
-Eine Advisor-Prüfung verarbeitet maximal fünf Dokumente und zwanzig Regeln und liefert höchstens zwanzig Befunde. Beim aktuellen Katalog mit zehn Regeln sind das vier serielle LLM-Aufrufe in Dreierbatches. Das SSE-Timeout leitet sich aus der maximalen Batchzahl und dem LLM-Timeout ab. Die Prüfung liefert bereits die Ersatztexte für die lokale Vorschau und Übernahme im Browser.
+Eine Advisor-Prüfung verarbeitet maximal fünf Dokumente und zwanzig Regeln und liefert höchstens zwanzig Befunde. Die zehn Demo-Regeln benötigen vier serielle LLM-Aufrufe in Dreierbatches. Bei BJD laufen zwei Regeln lokal und je nach Auswahl vier bis acht Regeln in zwei bis drei LLM-Aufrufen. Das SSE-Timeout leitet sich aus der maximalen Batchzahl und dem LLM-Timeout ab. Die Prüfung liefert bereits die Ersatztexte für die lokale Vorschau und Übernahme im Browser.
 
 ## Reverse Proxy
 
@@ -84,4 +84,4 @@ Textbuddy hält keine serverseitigen Nutzdaten dauerhaft. Zu sichern sind daher 
 
 Das browserlokale Wörterbuch kann nicht serverseitig wiederhergestellt werden. Advisor-Dokumente sind Bestandteil des JARs und werden durch ein neues Release aktualisiert.
 
-Die ausgelieferten Advisor-Regelwerke sind projektinterne Demos. Für eigene Regelwerke muss ein fachlich geprüftes JSON-/PDF-Paar gemäss [Advisor-Regelwerke erstellen](advisor-authoring.md) gebaut und die Anwendung neu gestartet werden.
+Änderungen am BJD-Entwurf (YAML) oder an den Demo-Regelwerken (JSON/PDF) erfordern einen neuen Build und Neustart gemäss [Advisor-Regelwerke erstellen](advisor-authoring.md).
